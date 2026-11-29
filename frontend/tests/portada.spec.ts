@@ -99,5 +99,7 @@ test('en celular el banner 1 muestra al candidato recortado sobre el público, s
   await expect(banner.locator('img[src*="candidato-portada-recorte"]')).toBeVisible();
   await expect.poll(() => banner.locator('picture img').evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/fondo-publico-equipo/);
   await expect(banner.locator('.silueta-portada')).toBeHidden();
-  expect(pedidas.filter((url) => /portada\.|portada-sin-candidato/.test(url))).toEqual([]);
+  const escritorio = await banner.locator('picture img').evaluate((img: HTMLImageElement) => img.srcset);
+  expect(escritorio).toMatch(/portada/);
+  expect(pedidas.filter((url) => /portada-sin-candidato/.test(url) || escritorio.includes(new URL(url).pathname))).toEqual([]);
 });
