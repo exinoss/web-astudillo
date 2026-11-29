@@ -3,12 +3,13 @@ import { Image } from "astro:assets";
 import Layout from "../../../layouts/Layout.astro";
 import Breadcrumb from "../../comun/Breadcrumb.astro";
 import fondo from "../../../assets/fondo-cintas-historia.png";
+import type { VistaPreviaVideo } from "../../../lib/comun/seo";
 
-interface Props { title: string; description: string; crumbs: { label: string; href?: string }[] }
-const { title, description, crumbs } = Astro.props;
+interface Props { title: string; description: string; crumbs: { label: string; href?: string }[]; og?: VistaPreviaVideo }
+const { title, description, crumbs, og } = Astro.props;
 ---
 
-<Layout title={title} description={description}>
+<Layout title={title} description={description} og={og}>
   <Breadcrumb items={[{ label: "Inicio", href: "/" }, ...crumbs]} />
   <section class="relative overflow-clip bg-base-100">
     {/* overflow-clip y no hidden en la sección: hidden crearía un contenedor de scroll y anularía el sticky. */}

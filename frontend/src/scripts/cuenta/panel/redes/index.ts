@@ -20,10 +20,10 @@ export function renderSocial(container: HTMLElement) {
   container.innerHTML = card("Redes sociales", `
     ${avisoBorrador(pendiente)}
     <form id="redes-form" class="flex flex-col gap-4" novalidate>
-      ${field({ id: "red-facebook", label: "Facebook", value: guardado("facebook"), max: MAX_ENLACE_RED, hint: "Enlace completo de la página, empezando por https://www.facebook.com/" })}
-      ${field({ id: "red-instagram", label: "Instagram (opcional)", value: guardado("instagram"), max: MAX_ENLACE_RED, hint: "Enlace completo del perfil, empezando por https://www.instagram.com/. Si lo dejas vacío, no aparece en el sitio." })}
-      ${field({ id: "red-tiktok", label: "TikTok", value: guardado("tiktok"), max: MAX_ENLACE_RED, hint: "Enlace completo del perfil, empezando por https://www.tiktok.com/" })}
-      ${field({ id: "red-whatsapp", label: "WhatsApp", value: whatsappVisible(guardado("whatsapp")), max: MAX_ENLACE_RED, hint: "El número (0985658595 o +593985658595) o el enlace de la comunidad (https://chat.whatsapp.com/…)." })}
+      ${field({ id: "red-facebook", label: "Facebook", value: guardado("facebook"), max: MAX_ENLACE_RED, ayuda: "Enlace completo de la página, empezando por https://www.facebook.com/" })}
+      ${field({ id: "red-instagram", label: "Instagram (opcional)", value: guardado("instagram"), max: MAX_ENLACE_RED, ayuda: "Enlace completo del perfil, empezando por https://www.instagram.com/. Si lo dejas vacío, no aparece en el sitio." })}
+      ${field({ id: "red-tiktok", label: "TikTok", value: guardado("tiktok"), max: MAX_ENLACE_RED, ayuda: "Enlace completo del perfil, empezando por https://www.tiktok.com/" })}
+      ${field({ id: "red-whatsapp", label: "WhatsApp", value: whatsappVisible(guardado("whatsapp")), max: MAX_ENLACE_RED, ayuda: "El número (0985658595 o +593985658595) o el enlace de la comunidad (https://chat.whatsapp.com/…)." })}
       <div class="flex justify-end border-t border-t-base-300 pt-[18px]">
         <button type="submit" class="button max-tablet:w-full">Guardar borrador</button>
       </div>

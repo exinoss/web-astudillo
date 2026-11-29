@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { videoLinkProblem, videoSource } from '../src/contracts/video';
+import { codigoVideoSubido, paginaVideoSubido, videoLinkProblem, videoSource } from '../src/contracts/video';
 
 test('reconoce los enlaces admitidos y los normaliza', () => {
   expect(videoSource('https://www.facebook.com/reel/28327883403549284/?mibextid=abc')).toMatchObject({
@@ -34,7 +34,22 @@ test('los enlaces cortos de compartir explican cómo obtener el enlace completo'
   expect(videoLinkProblem('https://www.facebook.com/share/r/1MyuBerxTu/')).toContain('enlace corto');
   expect(videoLinkProblem('https://fb.watch/abc123def/')).toContain('enlace corto');
   expect(videoLinkProblem('https://vm.tiktok.com/ZMabc123/')).toContain('tiktok.com/@usuario/video/');
-  expect(videoLinkProblem('https://example.com/video')).toBe('Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo.');
+  expect(videoLinkProblem('https://example.com/video')).toBe('Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo, o sube un video MP4.');
+});
+
+test('un MP4 subido al sitio es su ruta exacta en los medios, y nada más', () => {
+  expect(videoSource(' /medios/0123456789abcdef.mp4 ')).toEqual({ provider: 'mp4', vertical: false, url: '/medios/0123456789abcdef.mp4', embed: '/medios/0123456789abcdef.mp4' });
+  expect(codigoVideoSubido('/medios/0123456789abcdef.mp4')).toBe('0123456789abcdef');
+  for (const value of [
+    '/medios/../0123456789abcdef.mp4', '/medios/0123456789ABCDEF.mp4', '/medios/abc.mp4', '/medios/0123456789abcdef.mp4?x=1',
+    '//otro.com/medios/0123456789abcdef.mp4', '/otra/0123456789abcdef.mp4', '/medios/0123456789abcdef-480.webp',
+  ]) {
+    expect(videoSource(value), value).toBeNull();
+    expect(codigoVideoSubido(value), value).toBeNull();
+  }
+  expect(codigoVideoSubido('https://cdn.example.com/0123456789abcdef.mp4')).toBeNull();
+  expect(paginaVideoSubido('/medios/0123456789abcdef.mp4')).toBe('/videos/0123456789abcdef/');
+  expect(paginaVideoSubido('https://www.youtube.com/watch?v=aqz-KE-bpKQ')).toBeNull();
 });
 
 test('un MP4 no puede apuntar al equipo ni a la red local del visitante', () => {

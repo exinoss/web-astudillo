@@ -86,19 +86,22 @@ export type HomeImageStored = { original: Original } | { idMedio: number };
 export type HomeImage = { original: Original } | { foto: Photo };
 export type HomeVideoStored = Omit<VideoStored, 'descripcion' | 'medio'>;
 export type HomePieceStored = { imagen: HomeImageStored; alt: string } | { video: HomeVideoStored };
-export type HomePiece = { imagen: HomeImage; alt: string } | { video: Omit<HomeVideoStored, 'idPortada'> & { portada: Photo | null } };
+export type HomeVideo = Omit<HomeVideoStored, 'idPortada'> & { portada: Photo | null };
+export type HomePiece = { imagen: HomeImage; alt: string } | { video: HomeVideo };
 
 /** La semilla crea el principal y el de piezas con las imágenes que vienen con el sitio; el del equipo empieza vacío. */
 export interface HomeCarouselsStored {
   principal: { banners: { imagen: HomeImageStored; celular: number | null; alt: string }[]; retrato: { imagen: HomeImageStored; alt: string }; enlace?: string };
   piezas: { piezas: HomePieceStored[] };
   equipo: { fotos: { idMedio: number; alt: string }[] };
+  videos: { videos: HomeVideoStored[] };
 }
 
 export interface HomeCarousels {
   principal: { banners: { imagen: HomeImage; celular: Photo | null; alt: string }[]; retrato: { imagen: HomeImage; alt: string }; enlace: string };
   piezas: { piezas: HomePiece[] };
   equipo: { fotos: { foto: Photo; alt: string }[] };
+  videos: { videos: HomeVideo[] };
 }
 
 /**

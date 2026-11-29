@@ -1,35 +1,7 @@
-import { sinMovimiento } from "../../lib/comun/movimiento";
+import { tiraDeTarjetas } from "../../lib/comun/tira";
 import { deslizar } from "../../lib/comun/carrusel";
 import { montarVisor } from "../../lib/comun/visor-fotos";
 import { activarVideo } from "../../lib/acerca-de-nosotros/acerca-de-carlos/reproductor";
-
-/** Tira de tarjetas con flechas y teclado; las flechas se ocultan si todas caben. */
-function cardStrip(root: HTMLElement) {
-  const strip = root.querySelector<HTMLElement>("[data-card-scroll]")!;
-  const navigation = root.querySelector<HTMLElement>("[data-card-navigation]")!;
-  const previous = root.querySelector<HTMLButtonElement>("[data-card-previous]")!;
-  const next = root.querySelector<HTMLButtonElement>("[data-card-next]")!;
-  const update = () => {
-    const maximum = strip.scrollWidth - strip.clientWidth;
-    navigation.hidden = maximum < 2;
-    previous.disabled = strip.scrollLeft < 2;
-    next.disabled = strip.scrollLeft >= maximum - 2;
-  };
-  const move = (direction: number) => strip.scrollBy({
-    left: direction * (strip.querySelector<HTMLElement>("article")!.offsetWidth + 16),
-    behavior: sinMovimiento() ? "instant" : "smooth",
-  });
-  previous.addEventListener("click", () => move(-1));
-  next.addEventListener("click", () => move(1));
-  strip.addEventListener("scroll", update, { passive: true });
-  strip.addEventListener("keydown", (event) => {
-    if (event.target !== strip || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    event.preventDefault();
-    move(event.key === "ArrowLeft" ? -1 : 1);
-  });
-  new ResizeObserver(update).observe(strip);
-  update();
-}
 
 /** Galería con visor de fotos; en celular se ve una foto y se pasa con flechas o deslizando. */
 function gallery(root: HTMLElement) {
@@ -50,7 +22,7 @@ function gallery(root: HTMLElement) {
 
 /** Activa tarjetas, galería y video de una página «Por qué quiero ser alcalde» o «Conoce más». */
 export function initAboutCarlosPage(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>("[data-card-strip]").forEach(cardStrip);
+  root.querySelectorAll<HTMLElement>("[data-card-strip]").forEach((tira) => tiraDeTarjetas(tira));
   root.querySelectorAll<HTMLElement>("[data-gallery]").forEach(gallery);
   root.querySelectorAll<HTMLElement>("[data-video-preview]").forEach(activarVideo);
 }

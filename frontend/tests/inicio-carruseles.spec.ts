@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './support/prueba';
 import sharp from 'sharp';
 import { mockPanelApi, panelData } from './support/panel-api';
@@ -401,6 +402,82 @@ test('añade un video al carrusel de piezas con la portada de su plataforma, lo 
   await carrusel.getByRole('button', { name: 'Ver imagen 1' }).click();
   await expect(carrusel.locator('iframe')).toHaveCount(0);
   await expect(cortina).not.toHaveAttribute('hidden');
+});
+
+test('un MP4 subido al carrusel de piezas toma su formato y un fotograma de portada', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('guia-vista', '1'));
+  const data = await abrirEdicion(page);
+  const video = await readFile(new URL('./support/video-prueba.mp4', import.meta.url));
+  const ENLACE = '/medios/0123456789abcdef.mp4';
+  await page.route('**/api/admin/medios/video', route => route.fulfill({ json: { enlace: ENLACE } }));
+  await page.route(`**${ENLACE}`, route => route.fulfill({ contentType: 'video/mp4', body: video }));
+  await page.getByRole('button', { name: 'Cambiar las imágenes y videos del carrusel de piezas' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Carrusel de piezas' });
+  await dialogo.getByRole('button', { name: 'Añadir video' }).click();
+  await dialogo.locator('#video-titulo-3').fill('Agua para San Lorenzo');
+  await dialogo.locator('#video-archivo-3').setInputFiles({ name: 'agua.mp4', mimeType: 'video/mp4', buffer: video });
+  await expect(dialogo.locator('#video-enlace-3')).toHaveValue(ENLACE);
+  await expect(dialogo.locator('#video-detectado-3')).toContainText('Video subido');
+  await expect(dialogo.locator('[name="video-formato-3"][value="vertical"]')).toBeChecked();
+  await expect(dialogo.getByRole('button', { name: 'Quitar la portada del video 4' })).toBeVisible();
+  await dialogo.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(dialogo).toBeHidden();
+  expect((data.savedHome[0].piezas as unknown[]).at(-1)).toEqual({ video: { titulo: 'Agua para San Lorenzo', enlace: ENLACE, vertical: true, idPortada: 90 } });
+});
+
+test('la sección de videos muestra 3 tarjetas verticales en escritorio, 1 en celular, avanza por página y suena un video a la vez', async ({ page }) => {
+  await page.route(/facebook\.com|tiktok\.com|youtube/, route => route.fulfill({ contentType: 'text/html', body: '<p>video</p>' }));
+  await page.addInitScript(() => localStorage.setItem('guia-vista', '1'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const seccion = page.locator('section#videos');
+  await expect(seccion.getByRole('heading', { level: 2 })).toHaveText('Carlos en video');
+  const tarjetas = seccion.locator('article');
+  await expect(tarjetas).toHaveCount(4);
+  const tira = seccion.locator('[data-card-scroll]');
+  const ancho = (await tira.boundingBox())!.width;
+  const tarjeta = (await tarjetas.first().boundingBox())!;
+  expect(Math.round(tarjeta.width * 3 + 32)).toBe(Math.round(ancho));
+  expect(tarjeta.height).toBeGreaterThan(tarjeta.width * 16 / 9);
+  const siguiente = seccion.getByRole('button', { name: 'Ver videos siguientes' });
+  await expect(seccion.getByRole('button', { name: 'Ver videos anteriores' })).toBeDisabled();
+  await siguiente.click();
+  await expect.poll(() => tira.evaluate((e) => e.scrollWidth - e.clientWidth - e.scrollLeft)).toBeLessThan(2);
+  await expect(siguiente).toBeDisabled();
+  await seccion.getByRole('button', { name: 'Ver videos anteriores' }).click();
+  await expect.poll(() => tira.evaluate((e) => e.scrollLeft)).toBe(0);
+  await tarjetas.nth(0).getByRole('button', { name: 'Reproducir el video: Video de prueba 1' }).click();
+  await expect(tarjetas.nth(0).locator('iframe')).toHaveAttribute('src', /tiktok\.com/);
+  await tarjetas.nth(1).getByRole('button', { name: 'Reproducir el video: Video de prueba 2' }).click();
+  await expect(tarjetas.nth(1).locator('iframe')).toHaveAttribute('src', /youtube/);
+  await expect(seccion.locator('iframe')).toHaveCount(1);
+  await expect(tarjetas.nth(1).getByRole('button', { name: 'Compartir el video: Video de prueba 2' })).toBeHidden();
+  await expect(tarjetas.nth(0).getByRole('button', { name: 'Compartir el video: Video de prueba 1' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const movil = (await tarjetas.first().boundingBox())!.width;
+  expect(movil / (await tira.boundingBox())!.width).toBeCloseTo(0.85, 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('la sección de videos se edita desde el modo edición: sin videos ofrece agregarlos y guarda la lista', async ({ page }) => {
+  await page.route(/facebook\.com|tiktok\.com|youtube/, route => route.fulfill({ contentType: 'text/html', body: '<p>video</p>' }));
+  await page.addInitScript(() => localStorage.setItem('guia-vista', '1'));
+  const data = await abrirEdicion(page);
+  const seccion = page.locator('section#videos');
+  await expect(seccion).toContainText('Aún no tiene videos y no se muestra en el sitio.');
+  await seccion.getByRole('button', { name: 'Agregar videos a la portada' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Videos de la portada' });
+  await expect(dialogo).toContainText('Aún no hay videos.');
+  await expect(dialogo.getByRole('button', { name: 'Añadir imágenes' })).toHaveCount(0);
+  await dialogo.getByRole('button', { name: 'Añadir video' }).click();
+  await dialogo.locator('#video-titulo-0').fill('Recorrido por el malecón');
+  await dialogo.locator('#video-enlace-0').fill(REEL);
+  await expect(dialogo.locator('#video-detectado-0')).toContainText('Enlace válido · Facebook');
+  await dialogo.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(dialogo).toBeHidden();
+  expect(data.savedHome.at(-1)).toMatchObject({ clave: 'videos', videos: [{ titulo: 'Recorrido por el malecón', enlace: REEL, vertical: true }] });
+  await expect(seccion.locator('article')).toHaveCount(1);
+  await expect(seccion.getByRole('button', { name: 'Cambiar los videos de la portada' })).toBeVisible();
 });
 
 test('el carrusel de piezas admite hasta 4 imágenes y 4 videos', async ({ page }) => {

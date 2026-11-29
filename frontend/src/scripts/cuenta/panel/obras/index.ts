@@ -3,12 +3,13 @@ import { adminApi, type DraftWork, type DraftWorkEvidence, type Photo, type Work
 import { BARRA_AVANCE, RELLENO_AVANCE, STAGE_CLASSES, STAGE_NAMES, workProgress } from "../../../../lib/ciudadania/obras";
 import { mountPlayer, videoSource } from "../../../../lib/acerca-de-nosotros/acerca-de-carlos/reproductor";
 import { CIRCULO_PLAY } from "../../../../lib/acerca-de-nosotros/acerca-de-carlos/video";
-import { campoFormato, comprobarEnlace, marcarNoInsertable, PROVIDERS, videoRechazado } from "../../../../lib/cuenta/panel/campos-video";
+import { botonVideoMp4, campoFormato, comprobarEnlace, enlaceCompartir, marcarNoInsertable, portadaAutomatica, portadaDelVideo, PROVIDERS, subirVideoMp4, videoRechazado } from "../../../../lib/cuenta/panel/campos-video";
 import { avisosActuales } from "../../../../lib/comun/avisos";
 import { FILA_BOTONES } from "../../../../lib/cuenta/panel/campos";
 import { formatoEnEnlace, VIDEO_URL_MAX } from "../../../../../../backend/src/contracts/video";
+import { MAX_MB_VIDEO } from "../../../../../../backend/src/contracts/media";
 import { MAX_FOTOS_OBRA, MAX_VIDEOS_OBRA } from "../../../../../../backend/src/contracts/obras";
-import { acciones, avisarVacios, avisoBorrador, busy, card, enlazarLista, esc, field, GHOST, guardarYRecargar, HINT, ICON_DANGER, iconSvg, isPending, LABEL, LARGOS, MAX_MB_FOTO, moveButtons, notify, selector, state, subirFotos, thumb, upload, value } from "../ui";
+import { acciones, avisarVacios, avisoBorrador, busy, card, enlazarLista, esc, field, GHOST, guardarYRecargar, HINT, ICON_DANGER, iconSvg, isPending, LARGOS, TEXTO_ETIQUETA, tituloConAyuda, MAX_MB_FOTO, moveButtons, notify, selector, state, subirFotos, subirVideo, thumb, upload, value } from "../ui";
 
 const MAX_MILESTONES = 20;
 let selected = "";
@@ -58,7 +59,7 @@ function evidencias(fotos: DraftWorkEvidence[]) {
             <button type="button" data-cerrar-video="${i}" class="${GHOST} self-start">Cerrar</button>
           </div>` : ""}
           ${field({ id: `evidencia-pie-${i}`, label: "video" in f ? "Pie del video" : "Pie de foto", value: f.pie, max: LARGOS.obra.pie, required: true })}
-          ${"video" in f && source ? `<a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer" class="truncate text-[0.75rem] text-muted underline underline-offset-4">${esc(source.url)}</a>
+          ${"video" in f && source ? `<a href="${esc(enlaceCompartir(source.url) ?? source.url)}" target="_blank" rel="noopener noreferrer" class="truncate text-[0.75rem] text-muted underline underline-offset-4">${esc(enlaceCompartir(source.url) ?? source.url)}</a>
           <p id="video-detectado-${i}" role="status" class="m-0 text-[0.85rem] font-bold empty:hidden"></p>
           ${formatoEnEnlace(source) ? "" : campoFormato(i, f.video.vertical)}
           <div class="flex flex-wrap gap-2">${upload(`video-portada-${i}`, "Cambiar portada")}</div>` : ""}
@@ -70,13 +71,14 @@ function evidencias(fotos: DraftWorkEvidence[]) {
       <span class="text-[0.82rem] font-bold">Añadir fotos o videos</span>
       <div class="${FILA_BOTONES}">${fotos.length - videos < MAX_FOTOS_OBRA ? upload("obra-fotos", "Subir fotos", true) : ""}<span class="text-[0.72rem] text-muted">Varias a la vez · hasta ${MAX_MB_FOTO} MB cada una · 1260 × 990 px o más</span></div>
       ${videos < MAX_VIDEOS_OBRA ? `<div>
-        <label for="video-enlace-nuevo" class="${LABEL}">Enlace de un video</label>
+        ${tituloConAyuda(`<label for="video-enlace-nuevo" class="${TEXTO_ETIQUETA}">Enlace de un video</label>`, "video-enlace-nuevo-ayuda", "Enlace de un video",
+          `De Facebook, TikTok, YouTube o Vimeo, tal como aparece en la barra del navegador, o un video MP4 de hasta ${MAX_MB_VIDEO} MB. Hasta ${MAX_VIDEOS_OBRA} videos.`)}
         <div class="flex flex-col items-start gap-2.5">
-          <input id="video-enlace-nuevo" name="video-enlace-nuevo" value="${esc(enlaceNuevo)}" maxlength="${VIDEO_URL_MAX}" class="campo" aria-describedby="video-detectado-nuevo" />
-          <button type="button" data-anadir-video class="${GHOST}" disabled>${iconSvg("plus", 17)} Añadir video</button>
+          <input id="video-enlace-nuevo" name="video-enlace-nuevo" value="${esc(enlaceNuevo)}" maxlength="${VIDEO_URL_MAX}" class="campo" aria-describedby="video-detectado-nuevo video-enlace-nuevo-ayuda" />
+          <div class="${FILA_BOTONES}"><button type="button" data-anadir-video class="${GHOST}" disabled>${iconSvg("plus", 17)} Añadir video</button>${botonVideoMp4("nuevo")}</div>
         </div>
         <p id="video-detectado-nuevo" role="status" class="m-0 mt-2 flex min-h-7 items-center gap-2 text-[0.85rem] font-bold"></p>
-        <p class="${HINT}">De Facebook, TikTok, YouTube o Vimeo, tal como aparece en la barra del navegador. Hasta ${MAX_VIDEOS_OBRA} videos.</p>
+        <p class="${HINT}">O un video MP4 de hasta ${MAX_MB_VIDEO} MB. Hasta ${MAX_VIDEOS_OBRA} videos.</p>
       </div>` : `<p class="${HINT} m-0">Ya hay ${MAX_VIDEOS_OBRA} videos.</p>`}
     </div>
     ${filas ? `<ul class="m-0 flex list-none flex-col p-0">${filas}</ul>` : ""}
@@ -235,7 +237,7 @@ function bindVideos(section: HTMLElement, form: HTMLFormElement) {
   if (nuevo?.value) comprobar();
   nuevo?.addEventListener("input", comprobar);
   anadir?.addEventListener("click", () => {
-    const source = videoSource(nuevo!.value);
+    const source = comprobarEnlace(form, "nuevo", false);
     if (!source) return;
     capture(form);
     const destino = selected;
@@ -243,12 +245,13 @@ function bindVideos(section: HTMLElement, form: HTMLFormElement) {
     enlaceNuevo = "";
     renderWorks(section);
     section.querySelector<HTMLElement>(`#evidencia-pie-${trabajo[destino].fotos.length - 1}`)?.focus();
-    if (source.provider === "mp4") return;
+    if (!portadaAutomatica(source)) return;
     void busy(null, async () => {
-      ponerPortada(section, destino, source.url, await adminApi.videoCover(source.url));
+      ponerPortada(section, destino, source.url, await portadaDelVideo(source.url));
       notify("Se usa la imagen del video como portada. Puedes cambiarla por otra.");
     }, "Cargando la imagen…");
   });
+  subirVideoMp4(form, "nuevo", subirVideo, () => anadir?.click());
   form.querySelectorAll<HTMLInputElement>('input[type=file][id^="video-portada-"]').forEach((campo) => campo.addEventListener("change", () => {
     const archivo = campo.files?.[0];
     const item = trabajo[selected].fotos[Number(campo.id.split("-").at(-1))];

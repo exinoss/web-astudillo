@@ -2,6 +2,7 @@ import "./cifras";
 import "../comun/carrusel-fotos";
 import { autoavance, deslizar } from "../../lib/comun/carrusel";
 import { activarVideo, detenerVideo } from "../../lib/acerca-de-nosotros/acerca-de-carlos/reproductor";
+import { tiraDeTarjetas } from "../../lib/comun/tira";
 
 // Las listas se vuelven a leer y los clics se delegan: el modo edición cambia diapositivas y puntos (carruseles:cambiados).
 const slides = () => [...document.querySelectorAll<HTMLElement>("[data-slide]")];
@@ -85,9 +86,27 @@ deslizar(profileCarousel, (cuanto) => {
 });
 const syncProfileAutoplay = autoavance(() => showProfileSlide(profileIndex + 1), 5000, () => profileImages().length > 1 && !reproduciendo());
 activarVideos();
+
+const tirasActivas = new WeakSet<HTMLElement>();
+/** Activa la tira de la sección de videos y sus videos, que suenan de uno en uno; el modo edición la vuelve a pintar. */
+function activarVideosPortada() {
+  const seccion = document.querySelector<HTMLElement>("[data-videos-portada]");
+  const tira = seccion?.querySelector<HTMLElement>("[data-card-scroll]");
+  if (!seccion || !tira || tirasActivas.has(tira)) return;
+  tirasActivas.add(tira);
+  tiraDeTarjetas(seccion, true);
+  const tarjetas = [...tira.querySelectorAll<HTMLElement>("[data-video-preview]")];
+  tarjetas.forEach((tarjeta) => {
+    activarVideo(tarjeta);
+    tarjeta.querySelector("[data-video-play]")!.addEventListener("click", () =>
+      tarjetas.forEach((otra) => { if (otra !== tarjeta && otra.hasAttribute("data-reproduciendo")) detenerVideo(otra); }));
+  });
+}
+activarVideosPortada();
 document.addEventListener("carruseles:cambiados", () => {
   index = 0;
   activarVideos();
+  activarVideosPortada();
   showProfileSlide(0);
   syncAutoplay();
   syncProfileAutoplay();

@@ -12,6 +12,7 @@ import { visorFotos } from "../lib/comun/visor-fotos";
 import { ORIGINALES } from "../lib/inicio/originales";
 import { atributosBoton, RETRATO } from "../lib/inicio/segunda-diapositiva";
 import { piezaVideo } from "../lib/inicio/pieza-video";
+import { tiraVideosPortada } from "../lib/inicio/videos-portada";
 import { defaultCover } from "../lib/acerca-de-nosotros/acerca-de-carlos/vista";
 import fondoPublico from "../assets/fondo-publico-equipo.jpg";
 import { contentRepository } from "../lib/data";
@@ -21,7 +22,7 @@ import { enlaceRedValido, REDES, type RedSocial, whatsappEtiqueta } from "../lib
 import { preguntasTarjetas } from "../lib/acerca-de-nosotros/acerca-de-carlos/entrevista";
 import { PREGUNTAS_PORTADA } from "../../../backend/src/contracts/acerca-de-carlos";
 
-const { banners, portrait, link, pieces, team } = await contentRepository.getHomeCarousels();
+const { banners, portrait, link, pieces, team, videos } = await contentRepository.getHomeCarousels();
 const slides = banners.length + 1;
 const BANNER_WIDTHS = [640, 960, 1440, 1947];
 // El banner 1 tiene su propia versión para celular: no usa la imagen para celular aunque quede una guardada.
@@ -41,6 +42,7 @@ const PIECE_WIDTHS = [400, 640, 850];
 const PIECE_SIZES = "(max-width: 760px) 90vw, 40vw";
 // Portada de un video sin la suya; el modo edición también la usa (`data-portadas`).
 const portadasVideo = { horizontal: await defaultCover(false), vertical: await defaultCover(true) };
+const videosPortada = videos.map((v) => ({ ...v, cover: v.cover ? imageView(v.cover) : portadasVideo[v.vertical ? "vertical" : "horizontal"] }));
 // El modo edición pinta el borrador con estas versiones de las imágenes que vienen con el sitio.
 const originales = JSON.stringify(Object.fromEntries(await Promise.all(Object.entries(ORIGINALES).map(async ([clave, src]) => {
   const version = clave === "portada" ? { widths: BANNER_WIDTHS, quality: 85 } : { widths: PIECE_WIDTHS };
@@ -325,6 +327,19 @@ const ACCESOS = [
           </div>
         </div>
       </div>
+    </div>
+  </section>
+  <section id="videos" class="relative bg-base-100 py-section" aria-labelledby="videos-titulo" data-carrusel-editable="videos" hidden={!videos.length}>
+    <div class="site-container">
+      <div class="mb-10 max-tablet:mb-[25px]">
+        <h2 id="videos-titulo" class="m-0 text-[3.3rem] max-nav:text-[2.8rem]">
+          <Editable clave="inicio.videos.titulo" />{" "}
+          <Editable clave="inicio.videos.destacado" class="text-neutral" />
+        </h2>
+        <span aria-hidden="true" class="short-line mt-4 block bg-accent"></span>
+        <Editable as="p" clave="inicio.videos.texto" class="mt-5 mb-0 max-w-[560px] text-[1.125rem] leading-[1.8] font-medium text-primary" />
+      </div>
+      <div data-videos-portada set:html={tiraVideosPortada(videosPortada)} />
     </div>
   </section>
   {/* Sin fotos no se muestra; el modo edición la enseña para agregarlas. */}

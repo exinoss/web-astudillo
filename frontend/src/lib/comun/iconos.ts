@@ -70,6 +70,8 @@ export const ICON_PATHS: Record<string, string> = {
   volumeOff: "M4 9v6h4l5 4V5L8 9H4Zm12 1 5 5m0-5-5 5",
   play: "m8 5 11 7-11 7Z",
   pause: "M6 5h4v14H6ZM14 5h4v14h-4Z",
+  share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
 };
 
 export const FILLED = new Set(["facebook", "tiktok", "whatsapp", "play", "pause"]);

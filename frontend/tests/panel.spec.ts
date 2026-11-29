@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { expect, test, type Locator } from './support/prueba';
 import { CODIGO_PANEL, CONTRASENIA_PANEL, confirmarConContrasenia, mockPanelApi, panelData } from './support/panel-api';
@@ -374,7 +375,7 @@ test('redes sociales: WhatsApp acepta el enlace de la comunidad e Instagram se a
   const data = panelData('admin');
   await mockPanelApi(page, data);
   await page.goto('/cuenta/panel/#textos');
-  const instagram = page.getByLabel('Instagram (opcional)');
+  const instagram = page.getByLabel('Instagram (opcional)', { exact: true });
   await expect(instagram).toHaveValue('');
   await instagram.fill('https://www.instagram.com/carlosastudillo/');
   await page.locator('#red-whatsapp').fill('https://chat.whatsapp.com/AbCdEf1234567890xyZ?mode=r_c');
@@ -491,6 +492,26 @@ test('obras: un video se añade por su enlace con la portada de su plataforma y 
   await expect(page.locator('[data-notificacion]')).toContainText('Guardado como borrador');
   expect(data.draft.obras[0].fotos[1]).toMatchObject({ pie: 'Recorrido por la obra',
     video: { enlace: 'https://www.facebook.com/reel/4119395378341161/', vertical: true, portada: { idMedio: 91 } } });
+});
+
+test('obras: un MP4 subido se añade solo, con su formato, un fotograma de portada y el enlace para compartir', async ({ page }) => {
+  const data = panelData('coadmin');
+  await mockPanelApi(page, data);
+  const video = await readFile(new URL('./support/video-prueba.mp4', import.meta.url));
+  const ENLACE = '/medios/0123456789abcdef.mp4';
+  await page.route('**/api/admin/medios/video', route => route.fulfill({ json: { enlace: ENLACE } }));
+  await page.route(`**${ENLACE}`, route => route.fulfill({ contentType: 'video/mp4', body: video }));
+  await page.goto('/cuenta/panel/#obras');
+  const section = page.locator('#seccion-obras');
+  await page.locator('#video-archivo-nuevo').setInputFiles({ name: 'obra.mp4', mimeType: 'video/mp4', buffer: video });
+  await expect(section.getByText('Video 1 · Archivo MP4')).toBeVisible();
+  await expect(section.getByRole('link', { name: /\/videos\/0123456789abcdef\/$/ })).toBeVisible();
+  await expect(section.locator('[name="video-formato-1"][value="vertical"]')).toBeChecked();
+  await expect(section.locator('li img')).toHaveCount(2);
+  await page.locator('#evidencia-pie-1').fill('Así quedó la obra');
+  await section.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.locator('[data-notificacion]')).toContainText('Guardado como borrador');
+  expect(data.draft.obras[0].fotos[1]).toMatchObject({ pie: 'Así quedó la obra', video: { enlace: ENLACE, vertical: true, portada: { idMedio: 90 } } });
 });
 
 test('obras: el formato solo se pregunta si el enlace no lo dice, y con 4 videos ya no se pueden añadir más', async ({ page }) => {

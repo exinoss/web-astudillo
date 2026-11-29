@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from './support/prueba';
 import { mockPanelApi, panelData } from './support/panel-api';
 
@@ -41,6 +42,53 @@ test('cada video se carga solo al pulsar, dentro de la página, y van en su orde
   await video.getByRole('button', { name: 'Reproducir el video: Te cuento mis razones' }).click();
   await expect(video.locator('iframe')).toHaveAttribute('src', /facebook\.com\/plugins\/video\.php\?href=https%3A%2F%2Fwww\.facebook\.com%2Freel%2F28327883403549284%2F/);
   await expect(page.getByRole('link', { name: 'Ver propuestas' })).toHaveAttribute('href', '/#propuestas');
+});
+
+test('cada video se comparte con el menú del teléfono o, donde no lo hay, copiando su enlace; al reproducirse el botón se oculta', async ({ page }) => {
+  await page.goto(ALCALDE);
+  const video = page.locator('[data-public-video]').first();
+  const compartir = video.getByRole('button', { name: 'Compartir el video: Te cuento mis razones' });
+  const caja = (await compartir.boundingBox())!;
+  expect([caja.width, caja.height]).toEqual([44, 44]);
+  const REEL = 'https://www.facebook.com/reel/28327883403549284/';
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async (datos: ShareData) => { Object.assign(window, { compartido: datos }); } }));
+  await compartir.click();
+  expect(await page.evaluate(() => (window as unknown as { compartido: ShareData }).compartido)).toEqual({ title: 'Te cuento mis razones', url: REEL });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (texto: string) => { Object.assign(window, { copiado: texto }); } } });
+  });
+  await compartir.click();
+  await expect(page.locator('[data-notificacion]')).toContainText('Enlace copiado');
+  expect(await page.evaluate(() => (window as unknown as { copiado: string }).copiado)).toBe(REEL);
+  await video.getByRole('button', { name: 'Reproducir el video: Te cuento mis razones' }).click();
+  await expect(compartir).toBeHidden();
+});
+
+test('las ayudas largas del panel van en «?»: se abren de una en una y se cierran con Escape o al pulsar fuera', async ({ page }) => {
+  await mockPanelApi(page, panelData('coadmin'));
+  await page.goto('/cuenta/panel/#acerca-de-carlos');
+  const section = page.locator('#seccion-acerca-de-carlos');
+  await section.getByRole('button', { name: 'Añadir video' }).click();
+  await expect(section.getByText('O sube un video MP4 de hasta 95 MB.', { exact: true })).toBeVisible();
+  await expect(section.locator('#video-enlace-0')).toHaveAttribute('aria-describedby', 'video-enlace-0-ayuda');
+  const enlace = section.getByRole('button', { name: 'Ayuda: Enlace del video' });
+  const portada = section.getByRole('button', { name: 'Ayuda: Portada' });
+  const globoEnlace = section.locator('#video-enlace-0-ayuda'), globoPortada = section.locator('#video-portada-ayuda-0');
+  await expect(globoEnlace).toBeHidden();
+  await enlace.click();
+  await expect(enlace).toHaveAttribute('aria-expanded', 'true');
+  await expect(globoEnlace).toContainText('tal como aparece en la barra del navegador');
+  await portada.click();
+  await expect(globoEnlace).toBeHidden();
+  await expect(globoPortada).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(globoPortada).toBeHidden();
+  await expect(portada).toBeFocused();
+  await enlace.click();
+  await section.getByRole('heading', { name: 'Por qué quiero ser alcalde' }).click();
+  await expect(globoEnlace).toBeHidden();
+  await expect(enlace).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('las entrevistas van en tarjetas con su medio, y un video vertical crece a 9:16 al reproducirse', async ({ page }) => {
@@ -172,13 +220,13 @@ test('el panel ya no ofrece tarjetas ni retrato, añade y quita videos, valida e
   await section.getByRole('button', { name: 'Añadir video' }).click();
   await expect(section.getByLabel('Título', { exact: true })).toBeFocused();
   await section.getByLabel('Título', { exact: true }).fill('Te cuento mis razones');
-  await section.getByLabel('Enlace del video').fill('https://example.com/video');
-  await expect(section.getByText('Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo.')).toBeVisible();
-  await section.getByLabel('Enlace del video').fill('https://www.facebook.com/share/v/1MyuBerxTu/');
+  await section.getByLabel('Enlace del video', { exact: true }).fill('https://example.com/video');
+  await expect(section.getByText('Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo, o sube un video MP4.')).toBeVisible();
+  await section.getByLabel('Enlace del video', { exact: true }).fill('https://www.facebook.com/share/v/1MyuBerxTu/');
   await expect(section.getByText(/enlace corto para compartir/)).toBeVisible();
-  await section.getByLabel('Enlace del video').fill('https://www.tiktok.com/@scout2015/video/6718335390845095173');
+  await section.getByLabel('Enlace del video', { exact: true }).fill('https://www.tiktok.com/@scout2015/video/6718335390845095173');
   await expect(section.getByText('Enlace válido · TikTok')).toBeVisible();
-  await expect(section.getByLabel('Enlace del video')).toHaveCSS('border-color', 'rgb(30, 122, 60)');
+  await expect(section.getByLabel('Enlace del video', { exact: true })).toHaveCSS('border-color', 'rgb(30, 122, 60)');
   await expect(section.getByLabel('Vertical')).toBeChecked();
   await section.getByRole('button', { name: 'Ver video' }).click();
   await expect(section.locator('#video-escenario-0 iframe')).toHaveAttribute('src', /tiktok\.com\/player\/v1\/6718335390845095173/);
@@ -225,7 +273,7 @@ test('las entrevistas tienen su pestaña: piden el medio, no el texto breve, y s
   await expect(section.getByLabel('Medio')).toBeFocused();
   await expect(section.locator('legend')).toContainText(['Entrevista 1']);
   await expect(section.getByLabel('Texto breve (opcional)')).toHaveCount(0);
-  await section.getByLabel('Enlace del video').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await section.getByLabel('Enlace del video', { exact: true }).fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await section.getByLabel('Título', { exact: true }).fill('El agua potable');
   await expect(page.locator('#panel-estado')).toContainText('Sube una portada.');
   await section.getByRole('button', { name: 'Guardar borrador' }).click();
@@ -275,13 +323,14 @@ test('la portada sigue al enlace: se toma al pegarlo, se quita al cambiarlo y vu
   const REEL = 'https://www.facebook.com/reel/28327883403549284/';
   await section.getByRole('button', { name: 'Añadir video' }).click();
   await section.getByLabel('Título', { exact: true }).fill('Te cuento mis razones');
-  const enlace = section.getByLabel('Enlace del video');
+  const enlace = section.getByLabel('Enlace del video', { exact: true });
   const portada = section.locator('#video-escenario-0 img');
   await enlace.fill(REEL);
   await enlace.press('Tab');
   await expect(page.locator('#panel-estado')).toContainText('Se usa la imagen del video como portada');
   await expect(portada).toHaveAttribute('src', /foto-91/);
-  await expect(section.locator('[name="video-formato-0"][value="vertical"]')).toBeFocused();
+  await expect(section.locator('[name="video-formato-0"][value="vertical"]')).toBeChecked();
+  await expect(section.locator('#video-archivo-0')).toBeFocused();
 
   // El tacho rojo quita la portada y «Usar la imagen del video» la vuelve a pedir.
   const tacho = section.getByRole('button', { name: 'Quitar la portada del video 1' });
@@ -308,6 +357,44 @@ test('la portada sigue al enlace: se toma al pegarlo, se quita al cambiarlo y vu
   await section.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(page.locator('[data-notificacion]')).toContainText('Guardado como borrador');
   expect(data.savedPages.at(-1)).toMatchObject({ videos: [{ enlace: REEL, idPortada: 91 }] });
+});
+
+test('un MP4 subido pone su enlace, su formato y un fotograma de portada, y da el enlace para compartir', async ({ page }) => {
+  const data = panelData('coadmin');
+  await mockPanelApi(page, data);
+  const video = await readFile(new URL('./support/video-prueba.mp4', import.meta.url));
+  const ENLACE = '/medios/0123456789abcdef.mp4';
+  let subidas = 0;
+  await page.route('**/api/admin/medios/video', route => { subidas++; return route.fulfill({ json: { enlace: ENLACE } }); });
+  await page.route(`**${ENLACE}`, route => route.fulfill({ contentType: 'video/mp4', body: video }));
+  await page.goto('/cuenta/panel/#acerca-de-carlos');
+  const section = page.locator('#seccion-acerca-de-carlos');
+  await section.getByRole('button', { name: 'Añadir video' }).click();
+  await section.getByLabel('Título', { exact: true }).fill('Agua para San Lorenzo');
+  await section.locator('#video-archivo-0').setInputFiles({ name: 'agua.mp4', mimeType: 'video/mp4', buffer: video });
+  await expect(section.getByLabel('Enlace del video', { exact: true })).toHaveValue(ENLACE);
+  await expect(section.locator('#video-detectado-0')).toContainText('Video subido · Para compartir, después de publicar:');
+  await expect(section.locator('#video-detectado-0 a')).toHaveAttribute('href', /\/videos\/0123456789abcdef\/$/);
+  await expect(section.locator('[name="video-formato-0"][value="vertical"]')).toBeChecked();
+  await expect(section.locator('#video-escenario-0 img')).toHaveAttribute('src', /foto-90/);
+  expect([subidas, data.videoCovers]).toEqual([1, []]);
+  await section.getByRole('button', { name: 'Guardar borrador' }).click();
+  await expect(page.locator('[data-notificacion]')).toContainText('Guardado como borrador');
+  expect(data.savedPages.at(-1)).toMatchObject({ videos: [{ enlace: ENLACE, vertical: true, idPortada: 90 }] });
+});
+
+test('un archivo que el navegador no puede reproducir no se sube', async ({ page }) => {
+  const data = panelData('coadmin');
+  await mockPanelApi(page, data);
+  let subidas = 0;
+  await page.route('**/api/admin/medios/video', route => { subidas++; return route.fulfill({ json: { enlace: '/medios/0123456789abcdef.mp4' } }); });
+  await page.goto('/cuenta/panel/#acerca-de-carlos');
+  const section = page.locator('#seccion-acerca-de-carlos');
+  await section.getByRole('button', { name: 'Añadir video' }).click();
+  await section.locator('#video-archivo-0').setInputFiles({ name: 'roto.mp4', mimeType: 'video/mp4', buffer: Buffer.from('no es un video') });
+  await expect(page.locator('#panel-estado')).toContainText('Este video no se puede reproducir en el navegador');
+  await expect(section.getByLabel('Enlace del video', { exact: true })).toHaveValue('');
+  expect(subidas).toBe(0);
 });
 
 test('el editor abre la vista previa del borrador en la página que se edita', async ({ page }) => {

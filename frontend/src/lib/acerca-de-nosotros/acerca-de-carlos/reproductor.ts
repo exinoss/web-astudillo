@@ -1,4 +1,5 @@
 import type { VideoSource } from "../../../../../backend/src/contracts/video";
+import { notificar } from "../../comun/notificacion";
 
 export { avisoNoInsertable, PROVIDER_NAMES, videoLinkProblem, videoSource, type VideoSource } from "../../../../../backend/src/contracts/video";
 
@@ -29,6 +30,19 @@ export function activarVideo(root: HTMLElement) {
   };
   play.addEventListener("click", start);
   root.querySelector("[data-video-retry]")!.addEventListener("click", start);
+  const compartir = root.querySelector<HTMLButtonElement>("[data-video-share]");
+  compartir?.addEventListener("click", () => void compartirVideo(compartir.dataset.videoShare!, compartir.dataset.titulo!));
+}
+
+/** Abre el menú de compartir del teléfono con el enlace del video; donde no lo hay, lo copia. */
+export async function compartirVideo(url: string, titulo: string) {
+  if (navigator.share) return navigator.share({ title: titulo, url }).catch(() => {});
+  try {
+    await navigator.clipboard.writeText(url);
+    notificar({ tipo: "exito", titulo: "Enlace copiado" });
+  } catch {
+    notificar({ tipo: "error", titulo: "No se pudo copiar el enlace" });
+  }
 }
 
 /** Quita el reproductor y vuelve a mostrar la portada; el video deja de sonar. */

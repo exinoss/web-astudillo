@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import sharp from 'sharp';
 import { PERMISSIONS } from '../../auth/permissions';
 import type { Authorization } from '../../auth/types';
-import { AVISO_HEIC, avisoMegapixeles, FORMATOS_FOTO, MAX_BYTES_FOTO, MAX_MB_FOTO, MAX_PIXELES } from '../../contracts/media';
+import { AVISO_HEIC, AVISO_VIDEO_GRANDE, avisoMegapixeles, FORMATOS_FOTO, MAX_BYTES_FOTO, MAX_BYTES_VIDEO, MAX_MB_FOTO, MAX_PIXELES } from '../../contracts/media';
 import { videoLinkProblem, videoSource } from '../../contracts/video';
 import { fetchVideoCover } from './video-cover';
 import { callPg } from '../../db/call';
@@ -53,8 +53,8 @@ async function writeOnce(target: string, write: (temporary: string) => Promise<u
   }
 }
 
-/** Valida la foto por su contenido y la guarda sin metadatos como `<nombre>-<ancho>.webp` en cada ancho que cabe (todos con `allSizes`). */
-export async function savePhoto(input: Buffer, dir: string, name: string, sizes: number[], allSizes = false) {
+/** Lee las medidas de la foto y rechaza la que no se puede guardar. */
+async function checkPhoto(input: Buffer) {
   // Leer las medidas no abre la imagen: el tope de píxeles se comprueba aquí para avisar con un mensaje claro.
   const metadata = await sharp(input, { limitInputPixels: false }).metadata()
     .catch(() => { throw new ApiError(415, WRONG_FORMAT); });
@@ -62,6 +62,12 @@ export async function savePhoto(input: Buffer, dir: string, name: string, sizes:
   if (problem) throw new ApiError(415, problem);
   const pixels = (metadata.width ?? 0) * (metadata.height ?? 0);
   if (pixels > MAX_PIXELES) throw new ApiError(413, avisoMegapixeles(pixels));
+  return metadata;
+}
+
+/** Valida la foto por su contenido y la guarda sin metadatos como `<nombre>-<ancho>.webp` en cada ancho que cabe (todos con `allSizes`). */
+export async function savePhoto(input: Buffer, dir: string, name: string, sizes: number[], allSizes = false) {
+  const metadata = await checkPhoto(input);
   // Orientaciones EXIF 5 a 8 giran la foto 90°: ancho y alto se intercambian.
   const turned = (metadata.orientation ?? 1) >= 5;
   const width = (turned ? metadata.height : metadata.width) ?? 0;
@@ -79,7 +85,7 @@ export async function savePhoto(input: Buffer, dir: string, name: string, sizes:
   return { width, height, widths };
 }
 
-/** Servicio para subir fotos y guardar las portadas de los videos. */
+/** Servicio para subir fotos y videos y guardar las portadas de los videos. */
 export function createMedia(sql: SQL, authorization: Authorization, mediaDir: string, fetchCover = fetchVideoCover) {
   async function store(actor: number, input: Buffer): Promise<Photo> {
     // Idempotente: la misma foto otra vez (reintento, doble envío) devuelve la ya guardada.
@@ -97,11 +103,32 @@ export function createMedia(sql: SQL, authorization: Authorization, mediaDir: st
     return toPhoto(winner);
   }
 
+  /** Guarda el fotograma como `<código>.jpg` para la vista previa en redes, que no siempre acepta WebP. */
+  async function storeFrame(frame: Buffer, code: string) {
+    await checkPhoto(frame);
+    await writeOnce(join(mediaDir, `${code}.jpg`), temporary => sharp(frame, { limitInputPixels: MAX_PIXELES }).rotate()
+      .resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80 }).toFile(temporary));
+  }
+
   return {
     async upload(access: string | undefined, file: File): Promise<Photo> {
       const actor = await authorization.require(access, PERMISSIONS.mediaUpload);
       if (file.size > MAX_BYTES_FOTO) throw new ApiError(413, `La foto supera los ${MAX_MB_FOTO} MB`);
       return store(actor.id_usuario, Buffer.from(await file.arrayBuffer()));
+    },
+
+    /** Guarda el MP4 tal cual como `/medios/<código>.mp4`; el mismo archivo da siempre el mismo enlace. */
+    async uploadVideo(access: string | undefined, video: File, frame: File) {
+      await authorization.require(access, PERMISSIONS.mediaUpload);
+      if (video.size > MAX_BYTES_VIDEO) throw new ApiError(413, AVISO_VIDEO_GRANDE);
+      if (frame.size > MAX_BYTES_FOTO) throw new ApiError(413, `La foto supera los ${MAX_MB_FOTO} MB`);
+      const input = new Uint8Array(await video.arrayBuffer());
+      if (new TextDecoder().decode(input.subarray(4, 8)) !== 'ftyp') throw new ApiError(415, 'Sube un video MP4');
+      const code = sha256(input).slice(0, 16);
+      await mkdir(mediaDir, { recursive: true });
+      await storeFrame(Buffer.from(await frame.arrayBuffer()), code);
+      await writeOnce(join(mediaDir, `${code}.mp4`), temporary => Bun.write(temporary, input));
+      return { enlace: `/medios/${code}.mp4` };
     },
 
     async videoCover(access: string | undefined, link: string): Promise<Photo> {

@@ -14,7 +14,7 @@ import { pedirAvisos } from "../../../lib/comun/avisos";
 import { BORRADOR_GUARDADO, notificar, type Notificacion } from "../../../lib/comun/notificacion";
 
 export { ACEPTA_FOTOS, esc, FORMATOS_FOTO, iconSvg, LARGOS, MAX_MB_FOTO };
-export { BOTON, enlazarLista, field, filtro, GHOST, GRUPO, LEYENDA, PESTANA, PESTANA_NORMAL, PRINCIPAL, selector, HINT, ICON_BUTTON, ICON_DANGER, DANGER, LABEL, moveButtons, selectField, subirBajar, thumb, upload } from "../../../lib/cuenta/panel/campos";
+export { ayudaEnLinea, BOTON, enlazarLista, field, filtro, GHOST, GRUPO, LEYENDA, PESTANA, PESTANA_NORMAL, PRINCIPAL, selector, HINT, ICON_BUTTON, ICON_DANGER, DANGER, LABEL, moveButtons, selectField, subirBajar, TEXTO_ETIQUETA, thumb, tituloConAyuda, upload } from "../../../lib/cuenta/panel/campos";
 
 export const DRAFT_PILL = "pildora border border-secondary/60 bg-warning-soft text-warning-ink";
 /** Pastilla «Borrador sin publicar» encima del formulario; `margen` cambia su separación. */
@@ -161,4 +161,14 @@ export async function subirFotos(campo: HTMLInputElement, archivos: File[], alSu
     subiendo = false;
   }
   return todas;
+}
+
+/** Ejecuta la subida de un video con el envío de su formulario bloqueado y el loader, como `subirFotos`. */
+export async function subirVideo(campo: HTMLInputElement, accion: () => Promise<void>) {
+  const empezo = await busy(campo.form?.querySelector<HTMLButtonElement>("button[type=submit]") ?? null, async () => {
+    notify("Subiendo el video…");
+    await accion();
+    notify("Video subido. Completa los datos y guarda el borrador.");
+  }, "Subiendo el video…");
+  if (empezo === false) notify(AVISO_GUARDANDO, true);
 }

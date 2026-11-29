@@ -167,7 +167,8 @@ export interface MyTeam {
 
 export type HomeImage = { original: Original } | { photo: UploadedPicture };
 interface HomeSlideImage { image: HomeImage; alt: string }
-export type HomePiece = HomeSlideImage | { video: Omit<AboutCarlosVideo, "description"> };
+export type HomeVideo = Omit<AboutCarlosVideo, "description" | "medium">;
+export type HomePiece = HomeSlideImage | { video: HomeVideo };
 
 /** Siempre trae al menos un banner y una pieza; el del equipo puede venir vacío. */
 export interface HomeCarousels {
@@ -176,4 +177,5 @@ export interface HomeCarousels {
   link: string;
   pieces: HomePiece[];
   team: { image: UploadedPicture; alt: string }[];
+  videos: HomeVideo[];
 }
