@@ -7,6 +7,7 @@ import NavLink from "../components/comun/NavLink.astro";
 import DropdownPanel from "../components/comun/DropdownPanel.astro";
 import DropdownLink from "../components/comun/DropdownLink.astro";
 import Seo from '../components/comun/Seo.astro';
+import type { VistaPreviaVideo } from '../lib/comun/seo';
 import DraftPreviewBar from "../components/comun/DraftPreviewBar.astro";
 import { contentRepository, isDraftPreview } from "../lib/data";
 import { aboutLinks } from "../lib/acerca-de-nosotros/enlaces";
@@ -27,12 +28,14 @@ interface Props {
    */
   referrerPolicy?: 'strict-origin-when-cross-origin';
   contentClass?: string;
+  og?: VistaPreviaVideo;
 }
 const {
   title = "Carlos Astudillo · San Lorenzo",
   description = "Conoce a Carlos Astudillo, candidato a la alcaldía de San Lorenzo por el Partido Social Cristiano, Lista 6. Propuestas y espacios de ciudadanía.",
   referrerPolicy,
   contentClass,
+  og,
 } = Astro.props;
 const current = Astro.url.pathname;
 const whatsapp = current.startsWith("/cuenta/") ? null : await enlaceRed("whatsapp");
@@ -73,7 +76,7 @@ const accessButton =
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <Seo title={title} description={description} path={current} />
+    <Seo title={title} description={description} path={current} og={og} />
     {referrerPolicy && <meta name="referrer" content={referrerPolicy} />}
     <meta name="theme-color" content="#063176" />
     <link rel="icon" type="image/jpeg" href="/favicon.jpg" />

@@ -229,12 +229,13 @@ test("una obra guarda fotos y videos en orden, con su portada, y repetirlo no du
     { idMedio: foto.idMedio, pie: "Tubería nueva" },
     videoObra({ idPortada: portada.idMedio }, "  Recorrido con los vecinos  "),
     videoObra({ enlace: "https://cdn.ejemplo.com/obra.mp4", vertical: true }, "Entrega de la obra"),
+    videoObra({ enlace: "/medios/0123456789abcdef.mp4", vertical: true }, "Video subido"),
   ];
   const version = (await versiones()).obras["mercado-local"];
   const [first, again] = [await guardarEvidencias(fotos, version), await guardarEvidencias(fotos, version)];
   expect([first.status, again.status]).toEqual([200, 200]);
   expect((await again.json()).version).toBe((await first.json()).version);
-  expect((await sql`SELECT count(*)::int AS n FROM tb_obra_fotos WHERE slug = 'mercado-local'`)[0].n).toBe(3);
+  expect((await sql`SELECT count(*)::int AS n FROM tb_obra_fotos WHERE slug = 'mercado-local'`)[0].n).toBe(4);
   const guardadas = (await draft()).obras.find((o: { slug: string }) => o.slug === "mercado-local").fotos;
   expect(guardadas[0]).toMatchObject({ idMedio: foto.idMedio, pie: "Tubería nueva" });
   // TikTok dice el formato del video; un MP4 no, y se respeta el elegido.
@@ -242,6 +243,7 @@ test("una obra guarda fotos y videos en orden, con su portada, y repetirlo no du
     enlace: "https://www.tiktok.com/@scout2015/video/6718335390845095173", vertical: true,
     portada: { idMedio: portada.idMedio, nombre: portada.nombre, ancho: 1280, alto: 720, anchos: portada.anchos } } });
   expect(guardadas[2]).toEqual({ pie: "Entrega de la obra", video: { enlace: "https://cdn.ejemplo.com/obra.mp4", vertical: true, portada: null } });
+  expect(guardadas[3]).toEqual({ pie: "Video subido", video: { enlace: "/medios/0123456789abcdef.mp4", vertical: true, portada: null } });
 });
 
 test("dos personas cambiando a la vez los videos de una obra: una gana y la otra recibe 409 sin pisarla", async () => {
@@ -256,7 +258,7 @@ test("una obra admite hasta 4 videos, valida cada uno y no cambia al rechazarlos
   const antes = (await draft()).obras.find((o: { slug: string }) => o.slug === "mercado-local").fotos;
   const rechazo = async (fotos: unknown[]) => { const r = await guardarEvidencias(fotos); return [r.status, (await r.json()).error]; };
   expect(await rechazo(Array.from({ length: 5 }, () => videoObra()))).toEqual([422, AVISO_EVIDENCIAS]);
-  expect(await rechazo([videoObra({ enlace: "https://ejemplo.com/video" })])).toEqual([422, "Video 1: Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo."]);
+  expect(await rechazo([videoObra({ enlace: "https://ejemplo.com/video" })])).toEqual([422, "Video 1: Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo, o sube un video MP4."]);
   expect((await rechazo([videoObra({ idPortada: 999999 })]))[0]).toBe(422);
   expect((await rechazo([videoObra({}, "   ")]))[0]).toBe(422);
   expect((await rechazo([{ ...videoObra(), idMedio: 1 }]))[0]).toBe(422);

@@ -6,8 +6,13 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-28
+
 ### Added
 
+- Portada: nueva sección «Carlos en video», después de «Conoce a Carlos», con hasta 12 videos en tarjetas verticales: 3 a la vista en la computadora, 2 en tablet y 1 en el celular, que se pasan con las flechas o deslizando. Cada video se reproduce dentro de su tarjeta (uno a la vez) y se puede compartir. Se edita desde el modo edición, como los carruseles; sin videos, la sección no se muestra.
+- Videos: cada video del sitio tiene un botón para compartirlo, abajo a la derecha de su portada. En el celular abre el menú de compartir del teléfono (WhatsApp, Facebook…); en la computadora copia el enlace. Un video subido en MP4 se comparte con su página; uno de YouTube, Facebook, TikTok o Vimeo, con su propio enlace.
+- Videos: además de pegar un enlace, en el panel se puede subir un video MP4 de hasta 95 MB en las páginas de Carlos, las entrevistas, el carrusel de piezas de la portada y las evidencias de las obras. Se ve con su calidad original, toma solo su formato y una imagen del propio video como portada, y cada uno tiene su página para compartirlo en redes, con su imagen y su título en la vista previa.
 - Guía animada: Carlos te enseña a usar la página en menos de 2 minutos, con su voz. Señala el menú, las propuestas, las preguntas, la accesibilidad, el contacto y cómo enviar una alerta o una sugerencia, y si no tienes sesión, cómo crear tu cuenta y el correo de confirmación que te llegará. En la primera visita a la portada te invita a verla, y después puedes abrirla con el botón amarillo junto al de accesibilidad. Puedes pausarla, silenciarla o saltarla en cualquier momento.
 - Portada: botón «Avance de obras» junto a «¿Y tú, qué propones?», para ver cómo van los trabajos.
 - Portada: nueva sección «Lo que San Lorenzo quiere saber», antes de las redes, con las 12 primeras preguntas de «Conoce más sobre mí» en tarjetas numeradas de dos columnas y el botón «Ver todas las preguntas». Su título y su texto se editan como los demás.
@@ -16,6 +21,7 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ### Changed
 
+- Panel y edición de la portada: las explicaciones largas de los campos pasan a un botón «?» junto al título, que las muestra al pulsarlo. Bajo el campo quedan solo los límites, las medidas y los formatos.
 - Política de privacidad y Términos y condiciones: escritos en un lenguaje más simple y corto. No cambia qué datos se usan ni para qué.
 - Publicar (desde el panel o desde el modo edición) pide tu contraseña, o un código enviado a tu correo si entras solo con Google, como al cambiar el rol de una cuenta.
 - La sesión dura 7 días desde que inicias sesión, aunque sigas usando el sitio; después hay que volver a entrar.
@@ -265,7 +271,9 @@ Primera versión numerada: recoge todo lo hecho desde el inicio del proyecto.
 - Las respuestas simuladas de alertas, sugerencias y chat.
 - Dependencia `daisyui`: no se usaba ninguna de sus clases ni su mecanismo de temas; sus tokens de color pasaron a `@theme`.
 
-[Unreleased]: https://github.com/exinoss/web-astudillo/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/exinoss/web-astudillo/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/exinoss/web-astudillo/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/exinoss/web-astudillo/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/exinoss/web-astudillo/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/exinoss/web-astudillo/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/exinoss/web-astudillo/compare/v1.3.0...v1.4.0

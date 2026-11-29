@@ -271,6 +271,8 @@ export function contentVideos(s: Pick<Snapshot, 'acercaDeCarlos' | 'inicio' | 'o
       ({ clave: `video:${slug}:${i + 1}`, lugar: `«${PAGE_NAMES[slug] ?? slug}»`, titulo: v.titulo, enlace: v.enlace }))),
     ...(s.inicio?.piezas.piezas ?? []).flatMap(p => ('video' in p ? [p.video] : [])).map((v, i) =>
       ({ clave: `video:inicio:${i + 1}`, lugar: 'la portada', titulo: v.titulo, enlace: v.enlace })),
+    ...(s.inicio?.videos?.videos ?? []).map((v, i) =>
+      ({ clave: `video:inicio-videos:${i + 1}`, lugar: 'los videos de la portada', titulo: v.titulo, enlace: v.enlace })),
   ];
   return videos.flatMap(({ enlace, ...v }) => {
     const source = videoSource(enlace);
@@ -316,6 +318,7 @@ export function diff(before: Snapshot | null, after: Snapshot) {
     if (!same(principal, after.inicio.principal)) changes.push({ tipo: 'Portada', descripcion: 'Carrusel principal' });
     if (!same(home.piezas, after.inicio.piezas)) changes.push({ tipo: 'Portada', descripcion: 'Carrusel de piezas' });
     if (!same(before.inicio?.equipo ?? { fotos: [] }, after.inicio.equipo)) changes.push({ tipo: 'Portada', descripcion: 'Carrusel del equipo' });
+    if (!same(before.inicio?.videos ?? { videos: [] }, after.inicio.videos ?? { videos: [] })) changes.push({ tipo: 'Portada', descripcion: 'Videos' });
   }
   return changes;
 }

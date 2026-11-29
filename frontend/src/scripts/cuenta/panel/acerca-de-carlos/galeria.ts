@@ -1,5 +1,7 @@
-import { esc, field, HINT, LARGOS, moveButtons, thumb, upload, value } from "../ui";
+import { ayudaEnLinea, esc, field, LARGOS, moveButtons, thumb, upload, value } from "../ui";
 import { bindListActions, MAX_ITEMS, onFiles, type Editor, type SectionEditor } from "./comun";
+
+const LIMITE_GALERIA = `Hasta ${MAX_ITEMS} fotos. Medida recomendada: 1600 × 1200 px (horizontal).`;
 
 export const gallery: SectionEditor = {
   html(editor: Editor) {
@@ -13,7 +15,7 @@ export const gallery: SectionEditor = {
       </div>`).join("");
     return `<div class="grid grid-cols-3 gap-4 max-laptop:grid-cols-2 max-tablet:grid-cols-1">${items}</div>
       ${list.length < MAX_ITEMS ? `<div class="mt-4">${upload("galeria-fotos", "Subir fotos", true)}</div>` : ""}
-      <p class="${HINT}">Hasta ${MAX_ITEMS} fotos. Medida recomendada: 1600 × 1200 px (horizontal). Usa fotos, no piezas con texto: en el collage se recortan.</p>`;
+      ${ayudaEnLinea(LIMITE_GALERIA, "galeria-ayuda", "Galería", `${LIMITE_GALERIA} Usa fotos, no piezas con texto: en el collage se recortan.`)}`;
   },
   capture(form: HTMLElement, editor: Editor) {
     editor.page.galeria.forEach((g, i) => {

@@ -39,7 +39,7 @@ const row = (c: ChatAnswer, i: number, total: number) => `
           <label for="faq-enlace-ruta-${i}" class="${LABEL}">¿A qué página lleva?</label>
           <select id="faq-enlace-ruta-${i}" class="campo" ${c.enlaceTexto ? "required" : ""}>${opcionesDePagina(state.draft!, c.enlaceRuta)}</select>
         </div>
-        ${field({ id: `faq-enlace-texto-${i}`, label: "Texto del enlace", value: c.enlaceTexto ?? "", max: LARGOS.chat.textoEnlace, hint: "Hasta 60 caracteres. Por ejemplo «Ver propuestas» o «Reportar un problema»." , required: !!c.enlaceRuta })}
+        ${field({ id: `faq-enlace-texto-${i}`, label: "Texto del enlace", value: c.enlaceTexto ?? "", max: LARGOS.chat.textoEnlace, hint: "Hasta 60 caracteres.", ayuda: "Hasta 60 caracteres. Por ejemplo «Ver propuestas» o «Reportar un problema».", required: !!c.enlaceRuta })}
         <a data-probar class="${GHOST} self-start" href="${esc(c.enlaceRuta ?? "/")}" target="_blank" rel="noopener" ${c.enlaceRuta ? "" : "hidden"}>Probar el enlace ${iconSvg("external", 17)}</a>
       </fieldset>
       <div class="rounded-control bg-base-200 p-4">

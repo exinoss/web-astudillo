@@ -10,4 +10,8 @@ export const MAX_PIXELES = 40_000_000;
 export const avisoMegapixeles = (pixeles: number) =>
   `La foto mide ${(pixeles / 1e6).toLocaleString('es', { maximumFractionDigits: 1 })} megapíxeles; `
   + `el máximo es ${MAX_PIXELES / 1e6} (por ejemplo, 8000 × 5000 px). Redúcela y vuelve a subirla.`;
+export const ACEPTA_VIDEO = 'video/mp4';
+export const MAX_MB_VIDEO = 95;
+export const MAX_BYTES_VIDEO = MAX_MB_VIDEO * 1024 * 1024;
+export const AVISO_VIDEO_GRANDE = `El video supera los ${MAX_MB_VIDEO} MB.`;
 export const AVISO_HEIC = 'Las fotos HEIC no se pueden subir: súbela desde el mismo iPhone o envíatela por WhatsApp y prueba de nuevo.';

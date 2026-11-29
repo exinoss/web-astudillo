@@ -1,0 +1,24 @@
+---
+import Contenedor from "../../components/acerca-de-nosotros/acerca-de-carlos/Contenedor.astro";
+import { videoSection } from "../../lib/acerca-de-nosotros/acerca-de-carlos/video";
+import { defaultCover } from "../../lib/acerca-de-nosotros/acerca-de-carlos/vista";
+import { imageView } from "../../lib/comun/fotos";
+import { videosSubidos, type VideoSubido } from "../../lib/comun/contenido/videos-subidos";
+
+export async function getStaticPaths() {
+  return (await videosSubidos()).map((video) => ({ params: { codigo: video.codigo }, props: { video } }));
+}
+
+const { video } = Astro.props as { video: VideoSubido };
+const cover = video.cover ? imageView(video.cover) : await defaultCover(video.vertical);
+const html = videoSection({ title: video.titulo, description: null, url: video.url, vertical: video.vertical, cover, medium: null }, 0, 1);
+---
+
+<Contenedor title={`${video.titulo} · Carlos Astudillo`} description={`Mira el video «${video.titulo}» de Carlos Astudillo.`} crumbs={[{ label: video.titulo }]} og={{ imagen: `/medios/${video.codigo}.jpg`, video: video.url }}>
+  <Fragment set:html={html} />
+</Contenedor>
+
+<script>
+  import { activarVideo } from "../../lib/acerca-de-nosotros/acerca-de-carlos/reproductor";
+  document.querySelectorAll<HTMLElement>("[data-video-preview]").forEach(activarVideo);
+</script>

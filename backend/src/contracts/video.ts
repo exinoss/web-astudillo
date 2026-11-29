@@ -14,6 +14,17 @@ export const PROVIDER_NAMES: Record<VideoProvider, string> = {
   youtube: 'YouTube', facebook: 'Facebook', tiktok: 'TikTok', vimeo: 'Vimeo', mp4: 'el enlace',
 };
 
+const VIDEO_SUBIDO = /^\/medios\/([a-f0-9]{16})\.mp4$/;
+
+/** Código de un MP4 subido al sitio (`/medios/<código>.mp4`); null si el enlace es de otro sitio. */
+export const codigoVideoSubido = (enlace: string) => VIDEO_SUBIDO.exec(enlace.trim())?.[1] ?? null;
+
+/** Ruta de la página para compartir un MP4 subido (`/videos/<código>/`); null si el video está en otra plataforma. */
+export function paginaVideoSubido(enlace: string) {
+  const codigo = codigoVideoSubido(enlace);
+  return codigo && `/videos/${codigo}/`;
+}
+
 /** Dominio del enlace sin `www.` ni los prefijos de las versiones móviles. */
 const host = (url: URL) => url.hostname.toLowerCase().replace(/^(www|m|web|mobile)\./, '');
 
@@ -21,6 +32,7 @@ const host = (url: URL) => url.hostname.toLowerCase().replace(/^(www|m|web|mobil
 export function videoSource(value: string): VideoSource | null {
   const text = value.trim();
   if (!text || text.length > VIDEO_URL_MAX) return null;
+  if (codigoVideoSubido(text)) return { provider: 'mp4', vertical: false, url: text, embed: text };
   let url: URL;
   try { url = new URL(text); } catch { return null; }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
@@ -110,5 +122,5 @@ export function videoLinkProblem(value: string) {
     return `${SHORT_LINK}: empieza por facebook.com/reel/ o contiene /videos/.`;
   if (name === 'vm.tiktok.com' || name === 'vt.tiktok.com' || (name === 'tiktok.com' && path[0] === 't'))
     return `${SHORT_LINK}: tiene la forma tiktok.com/@usuario/video/…`;
-  return 'Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo.';
+  return 'Pega el enlace de un video de Facebook, TikTok, YouTube o Vimeo, o sube un video MP4.';
 }

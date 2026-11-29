@@ -4,7 +4,7 @@ import { ipOf } from '../../auth/routes/common';
 import type { Authorization, Confirmation } from '../../auth/types';
 import { MAX_ENTREVISTAS_VIDEO, MAX_PREGUNTAS, MAX_VIDEOS_CARLOS } from '../../contracts/acerca-de-carlos';
 import { MAX_PRESENTACION, MAX_PUNTO_TRAYECTORIA, MAX_TRAYECTORIA, PUESTOS } from '../../contracts/equipo';
-import { MAX_BANNERS, MAX_FOTOS_EQUIPO, MAX_IMAGENES_PIEZAS, MAX_VIDEOS_PIEZAS, ORIGINALES } from '../../contracts/inicio';
+import { MAX_BANNERS, MAX_FOTOS_EQUIPO, MAX_IMAGENES_PIEZAS, MAX_VIDEOS_PIEZAS, MAX_VIDEOS_PORTADA, ORIGINALES } from '../../contracts/inicio';
 import { MAX_FOTOS_PARROQUIA } from '../../contracts/parroquias';
 import { MAX_FOTOS_OBRA, MAX_VIDEOS_OBRA } from '../../contracts/obras';
 import { MAX_ENLACE_RED } from '../../contracts/redes';
@@ -139,12 +139,21 @@ export function contentRoutes(sql: SQL, authorization: Authorization, confirmati
         version: t.Union([version, t.Null()]),
       }, strict),
     })
+    .put('/contenido/inicio/videos', ({ cookie, body }) => homeCarousels.saveVideos(access(cookie), body, body.version), {
+      body: t.Object({
+        videos: t.Array(t.Object(video, strict), { maxItems: MAX_VIDEOS_PORTADA }),
+        version: t.Union([version, t.Null()]),
+      }, strict),
+    })
     .get('/chat/sin-respuesta', ({ cookie }) => content.unanswered(access(cookie)))
     .delete('/chat/sin-respuesta/:clave', ({ cookie, params }) => content.discardUnanswered(access(cookie), params.clave), {
       params: t.Object({ clave: t.String({ maxLength: 300 }) }),
     })
     .post('/medios', ({ cookie, body }) => media.upload(access(cookie), body.foto), {
       body: t.Object({ foto: t.File() }, strict),
+    })
+    .post('/medios/video', ({ cookie, body }) => media.uploadVideo(access(cookie), body.video, body.fotograma), {
+      body: t.Object({ video: t.File(), fotograma: t.File() }, strict),
     })
     .post('/medios/portada-video', ({ cookie, body }) => media.videoCover(access(cookie), body.enlace), {
       body: t.Object({ enlace: t.String({ minLength: 1, maxLength: VIDEO_URL_MAX }) }, strict),

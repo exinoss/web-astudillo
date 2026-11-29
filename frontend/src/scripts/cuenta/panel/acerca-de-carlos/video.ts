@@ -1,9 +1,9 @@
 import { mountPlayer, videoLinkProblem } from "../../../../lib/acerca-de-nosotros/acerca-de-carlos/reproductor";
 import { verVideo } from "../../../../lib/acerca-de-nosotros/acerca-de-carlos/video";
 import { uploadedUrl } from "../../../../lib/comun/fotos";
-import { campoEnlace, campoFormato, campoPortada, comprobarEnlace } from "../../../../lib/cuenta/panel/campos-video";
-import { adminApi, type DraftAboutCarlosPage } from "../../../../lib/data/http/admin-api";
-import { busy, DANGER, esc, field, GHOST, GRUPO, HINT, iconSvg, LARGOS, notify, subirBajar, value } from "../ui";
+import { campoEnlace, campoFormato, campoPortada, comprobarEnlace, portadaAutomatica, portadaDelVideo, subirVideoMp4 } from "../../../../lib/cuenta/panel/campos-video";
+import type { DraftAboutCarlosPage } from "../../../../lib/data/http/admin-api";
+import { ayudaEnLinea, busy, DANGER, esc, field, GHOST, GRUPO, iconSvg, LARGOS, notify, subirBajar, subirVideo, value } from "../ui";
 import { MAX_ENTREVISTAS_VIDEO, MAX_VIDEOS_CARLOS } from "../../../../../../backend/src/contracts/acerca-de-carlos";
 import { bindListActions, onFiles, type Editor, type SectionEditor } from "./comun";
 
@@ -85,11 +85,11 @@ function bindVideo(form: HTMLElement, editor: Editor, i: number, capture: () => 
   };
   const coverFromVideo = (button: HTMLButtonElement | null) => {
     const source = detect();
-    if (!source || source.provider === "mp4") return;
+    if (!source || !portadaAutomatica(source)) return;
     capture();
     const page = editor.page, video = page.videos[i], enlace = input.value.trim();
     void busy(button, async () => {
-      const foto = await adminApi.videoCover(enlace);
+      const foto = await portadaDelVideo(enlace);
       // Si mientras tanto cambió el enlace, la página o el orden, esta imagen ya no corresponde.
       if (editor.page !== page || page.videos[i] !== video || video.enlace !== enlace) return;
       video.portada = foto;
@@ -109,6 +109,7 @@ function bindVideo(form: HTMLElement, editor: Editor, i: number, capture: () => 
     if (habia) repintar();
   });
   auto.addEventListener("click", () => coverFromVideo(auto));
+  subirVideoMp4(form, i, subirVideo);
   form.querySelectorAll(`[name="video-formato-${i}"]`).forEach((r) => r.addEventListener("change", layout));
   play.addEventListener("click", () => {
     const source = detect();
@@ -138,7 +139,8 @@ function videoEditor(entrevistas: boolean): SectionEditor {
       const vacio = entrevistas ? "Aún no hay entrevistas." : "Aún no hay videos.";
       return `<div class="flex flex-col gap-5">${indices.map((i) => videoHtml(list[i], i, nombreVideo(list, i), mover(i))).join("") || `<p class="m-0 text-[0.9rem]">${vacio}</p>`}
       ${indices.length < max ? `<button type="button" data-video-add class="${GHOST} self-start">${iconSvg("plus", 17)} Añadir ${entrevistas ? "entrevista" : "video"}</button>` : ""}
-      <p class="${HINT}">${entrevistas ? `Hasta ${max} entrevistas. Se muestran en este orden, en la sección «Entrevistas».` : `Hasta ${max} videos. Se muestran en este orden.`}</p></div>`;
+      ${ayudaEnLinea(`Hasta ${max} ${entrevistas ? "entrevistas" : "videos"}.`, `${entrevistas ? "entrevistas" : "videos"}-ayuda`, entrevistas ? "Entrevistas" : "Videos",
+        `Hasta ${max} ${entrevistas ? "entrevistas. Se muestran en este orden, en la sección «Entrevistas»." : "videos. Se muestran en este orden."}`)}</div>`;
     },
     capture(form: HTMLElement, editor: Editor) {
       editor.page.videos.forEach((v, i) => {

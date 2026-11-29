@@ -57,7 +57,7 @@ export function panelData(rol: 'admin' | 'coadmin') {
           : { slug: p.slug, texto: '', fotos: [] }) as Record<string, unknown>[],
       },
       // Como la API real recién migrada: los carruseles de la semilla, con las imágenes que vienen con el sitio.
-      inicio: { ...structuredClone(initial.inicio), equipo: { fotos: [] } } as Record<string, unknown>,
+      inicio: { ...structuredClone(initial.inicio), equipo: { fotos: [] }, videos: { videos: [] } } as Record<string, unknown>,
       // Como la API real: un texto sin cambiar no tiene versión. Los valores son md5 de ejemplo.
       versiones: {
         textos: { 'pie.lema': 'a'.repeat(32) } as Record<string, string>,
@@ -184,24 +184,25 @@ export async function mockPanelApi(page: Page, data: ReturnType<typeof panelData
       data.pending.push({ tipo: 'Mi equipo', descripcion: key === 'equipo' ? 'Equipo' : PARROQUIAS.find(p => p.slug === key)!.nombre });
       return json({ version: data.draft.versiones.miEquipo[key] });
     }
-    const home = path.match(/^\/api\/admin\/contenido\/inicio\/(principal|piezas|equipo)$/);
+    const home = path.match(/^\/api\/admin\/contenido\/inicio\/(principal|piezas|equipo|videos)$/);
     if (home) {
       const key = home[1];
       const { version, ...fields } = body();
       if (version !== (data.draft.versiones.inicio[key] ?? null)) return conflict();
       data.savedHome.push({ clave: key, ...fields });
       const image = (i: { idMedio?: number; original?: string }) => (i.idMedio ? { foto: photo(i.idMedio) } : { original: i.original });
+      const conPortada = ({ idPortada, ...video }: { idPortada: number | null }) => ({ ...video, portada: idPortada ? photo(idPortada) : null });
       data.draft.inicio[key] = key === 'principal'
         ? { banners: fields.banners.map((b: { imagen: object; celular: number | null; alt: string }) => ({ imagen: image(b.imagen), celular: b.celular ? photo(b.celular) : null, alt: b.alt })),
           retrato: { imagen: image(fields.retrato.imagen), alt: fields.retrato.alt }, enlace: fields.enlace }
         : key === 'piezas' ? { piezas: fields.piezas.map((p: { imagen: object; alt: string } | { video: { idPortada: number | null } }) => {
           if (!('video' in p)) return { imagen: image(p.imagen), alt: p.alt };
-          const { idPortada, ...video } = p.video;
-          return { video: { ...video, portada: idPortada ? photo(idPortada) : null } };
+          return { video: conPortada(p.video) };
         }) }
+        : key === 'videos' ? { videos: fields.videos.map(conPortada) }
         : { fotos: fields.fotos.map((f: { idMedio: number; alt: string }) => ({ foto: photo(f.idMedio), alt: f.alt })) };
       data.draft.versiones.inicio[key] = nextVersion();
-      data.pending.push({ tipo: 'Portada', descripcion: { principal: 'Carrusel principal', piezas: 'Carrusel de piezas', equipo: 'Carrusel del equipo' }[key]! });
+      data.pending.push({ tipo: 'Portada', descripcion: { principal: 'Carrusel principal', piezas: 'Carrusel de piezas', equipo: 'Carrusel del equipo', videos: 'Videos' }[key]! });
       return json({ version: data.draft.versiones.inicio[key] });
     }
     const proposal = path.match(/^\/api\/admin\/contenido\/propuestas\/(.+)$/);

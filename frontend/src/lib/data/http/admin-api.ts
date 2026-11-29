@@ -39,6 +39,7 @@ export interface DraftHomeCarousels {
   principal: { banners: { imagen: DraftHomeImage; celular: Photo | null; alt: string }[]; retrato: { imagen: DraftHomeImage; alt: string }; enlace: string };
   piezas: { piezas: DraftHomePiece[] };
   equipo: { fotos: { foto: Photo; alt: string }[] };
+  videos: { videos: DraftHomeVideo[] };
 }
 export type DraftHomeVideo = { titulo: string; enlace: string; vertical: boolean; portada: Photo | null };
 export type DraftHomePiece = { imagen: DraftHomeImage; alt: string } | { video: DraftHomeVideo };
@@ -49,7 +50,8 @@ interface HomeMainBody {
   retrato: { imagen: HomeImageBody; alt: string };
   enlace: string;
 }
-interface HomePiecesBody { piezas: ({ imagen: HomeImageBody; alt: string } | { video: Omit<DraftHomeVideo, 'portada'> & { idPortada: number | null } })[] }
+export type HomeVideoBody = Omit<DraftHomeVideo, 'portada'> & { idPortada: number | null };
+interface HomePiecesBody { piezas: ({ imagen: HomeImageBody; alt: string } | { video: HomeVideoBody })[] }
 /**
  * Versión de cada parte del borrador al cargarlo. Se envía al guardar: si otra persona guardó
  * antes, la API responde 409 y no se pisa su cambio. Un texto nunca cambiado no tiene versión.
@@ -119,6 +121,12 @@ export const adminApi = {
     form.append('foto', file);
     return call<Photo>('/api/admin/medios', 'POST', form);
   },
+  uploadVideo: (video: File, fotograma: Blob) => {
+    const form = new FormData();
+    form.append('video', video);
+    form.append('fotograma', fotograma, 'fotograma.jpg');
+    return call<{ enlace: string }>('/api/admin/medios/video', 'POST', form);
+  },
   videoCover: (enlace: string) => call<Photo>('/api/admin/medios/portada-video', 'POST', { enlace }),
   saveAboutCarlosPage: (slug: AboutCarlosSlug, body: AboutCarlosPageBody, version: string) =>
     call<Saved>(`/api/admin/contenido/acerca-de-carlos/${slug}`, 'PUT', { ...body, version }),
@@ -129,6 +137,7 @@ export const adminApi = {
   saveHomeMain: (body: HomeMainBody, version: string | null) => call<Saved>('/api/admin/contenido/inicio/principal', 'PUT', { ...body, version }),
   saveHomePieces: (body: HomePiecesBody, version: string | null) => call<Saved>('/api/admin/contenido/inicio/piezas', 'PUT', { ...body, version }),
   saveHomeTeam: (body: HomeTeamBody, version: string | null) => call<Saved>('/api/admin/contenido/inicio/equipo', 'PUT', { ...body, version }),
+  saveHomeVideos: (body: { videos: HomeVideoBody[] }, version: string | null) => call<Saved>('/api/admin/contenido/inicio/videos', 'PUT', { ...body, version }),
   saveChat: (respuestas: ChatAnswer[], version: string) => call<Saved>('/api/admin/contenido/chat', 'PUT', { respuestas, version }),
   unanswered: () => call<{ preguntas: { clave: string; ejemplo: string; veces: number; ultimaVez: string }[] }>('/api/admin/chat/sin-respuesta'),
   discardUnanswered: (clave: string) => call(`/api/admin/chat/sin-respuesta/${encodeURIComponent(clave)}`, 'DELETE'),

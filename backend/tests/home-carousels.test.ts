@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rm } from 'node:fs/promises';
 import { diff } from '../src/content/services/content';
 import { HOME_CAROUSELS_SEED } from '../src/content/services/home-carousels';
-import { AVISO_ENLACE_BOTON, AVISO_HORIZONTAL, AVISO_PIEZAS } from '../src/contracts/inicio';
+import { AVISO_ENLACE_BOTON, AVISO_HORIZONTAL, AVISO_PIEZAS, AVISO_VIDEOS_PORTADA, MAX_VIDEOS_PORTADA, type Carrusel } from '../src/contracts/inicio';
 import { migrate } from '../src/db/migrate';
 import { PASSWORD, testApp } from './helpers';
 
@@ -11,9 +11,11 @@ const { sql, cookies, call, account, resetAccounts, draft, uploadPhoto } = testA
 const PRINCIPAL = '/api/admin/contenido/inicio/principal';
 const PIEZAS = '/api/admin/contenido/inicio/piezas';
 const EQUIPO = '/api/admin/contenido/inicio/equipo';
+const VIDEOS = '/api/admin/contenido/inicio/videos';
 const SIN_EQUIPO = { fotos: [] };
+const SIN_VIDEOS = { videos: [] };
 
-const version = async (clave: 'principal' | 'piezas' | 'equipo') => ((await draft()).versiones.inicio[clave] ?? null) as string | null;
+const version = async (clave: Carrusel) => ((await draft()).versiones.inicio[clave] ?? null) as string | null;
 
 /** Foto con la proporción de los banners de la portada. */
 const photo = (color: string, width = 2400, height = 914) => uploadPhoto(color, width, height);
@@ -40,7 +42,7 @@ afterAll(async () => {
 
 test('la semilla crea los dos carruseles con las imágenes del sitio, con versión y sin cambios pendientes', async () => {
   const c = await draft();
-  expect(c.inicio).toEqual({ ...HOME_CAROUSELS_SEED, equipo: SIN_EQUIPO });
+  expect(c.inicio).toEqual({ ...HOME_CAROUSELS_SEED, equipo: SIN_EQUIPO, videos: SIN_VIDEOS });
   expect(c.inicio.principal.banners[0].imagen).toEqual({ original: 'portada' });
   expect(c.inicio.piezas.piezas).toHaveLength(3);
   expect(Object.keys(c.versiones.inicio).sort()).toEqual(['piezas', 'principal']);
@@ -236,6 +238,46 @@ test('el carrusel de piezas admite hasta 4 imágenes y 4 videos, valida cada vid
   expect(guardado).not.toEqual(antes);
 });
 
+test('la sección de videos empieza vacía, guarda sus videos en orden con su portada y repetirlo no duplica nada', async () => {
+  expect((await draft()).inicio.videos).toEqual({ videos: [] });
+  const portada = await photo('#2980b9', 1080, 1920);
+  const body = { videos: [video({ titulo: '  Agua potable  ', idPortada: portada.idMedio }).video, video({ titulo: 'Video subido', enlace: '/medios/0123456789abcdef.mp4' }).video], version: await version('videos') };
+  const first = await call(VIDEOS, 'PUT', body, cookies.coadmin);
+  const again = await call(VIDEOS, 'PUT', body, cookies.coadmin);
+  expect([first.status, again.status]).toEqual([200, 200]);
+  expect((await again.json()).version).toBe((await first.json()).version);
+  const { videos } = (await draft()).inicio.videos;
+  expect(videos[0]).toMatchObject({ titulo: 'Agua potable', enlace: 'https://www.tiktok.com/@scout2015/video/6718335390845095173', vertical: true, portada: { idMedio: portada.idMedio } });
+  expect(videos[1]).toEqual({ titulo: 'Video subido', enlace: '/medios/0123456789abcdef.mp4', vertical: true, portada: null });
+  const pending = await (await call('/api/admin/publicaciones/pendientes', 'GET', undefined, cookies.admin)).json();
+  expect(pending.cambios).toContainEqual({ tipo: 'Portada', descripcion: 'Videos' });
+});
+
+test('dos personas cambiando a la vez la sección de videos: una gana y la otra recibe 409 sin pisarla', async () => {
+  const loaded = await version('videos');
+  const save = (titulo: string) => call(VIDEOS, 'PUT', { videos: [video({ titulo }).video], version: loaded }, cookies.coadmin);
+  const replies = await Promise.all([save('Video de Ana'), save('Video de Luis')]);
+  expect(replies.map(r => r.status).sort()).toEqual([200, 409]);
+  const winner = replies[0].status === 200 ? 'Video de Ana' : 'Video de Luis';
+  expect((await draft()).inicio.videos.videos.map((v: { titulo: string }) => v.titulo)).toEqual([winner]);
+});
+
+test('la sección de videos admite hasta 12, valida cada video y los permisos, y no cambia al rechazarlos', async () => {
+  const guardar = async (videos: object[], who = 'coadmin') => {
+    const reply = await call(VIDEOS, 'PUT', { videos, version: await version('videos') }, cookies[who]);
+    return [reply.status, (await reply.json()).error] as const;
+  };
+  const guardado = (await draft()).inicio.videos;
+  expect((await guardar(Array.from({ length: MAX_VIDEOS_PORTADA + 1 }, () => video().video)))[0]).toBe(422);
+  expect((await guardar([video({ enlace: 'https://vm.tiktok.com/ZM123/' }).video]))[1]).toStartWith('Video 1: Es un enlace corto');
+  expect((await guardar([video({ titulo: '   ' }).video]))[0]).toBe(422);
+  expect((await guardar([video({ idPortada: 999999 }).video]))[0]).toBe(422);
+  expect((await guardar([{ ...video().video, extra: 1 }]))[0]).toBe(422);
+  expect((await guardar([video().video], 'votante'))[0]).toBe(403);
+  expect((await draft()).inicio.videos).toEqual(guardado);
+  expect(AVISO_VIDEOS_PORTADA).toContain(String(MAX_VIDEOS_PORTADA));
+});
+
 test('el enlace del botón admite una página del sitio, las redes, YouTube o nada, y repetirlo no duplica nada', async () => {
   const { banners } = (await draft()).inicio.principal;
   const casos = [['/mi-equipo/', '/mi-equipo/'], ['  https://www.facebook.com/watch/?v=123  ', 'https://www.facebook.com/watch/?v=123'], ['https://youtu.be/abc', 'https://youtu.be/abc'], ['', '']];
@@ -286,7 +328,7 @@ test('publicar congela los carruseles, los pendientes los nombran y un snapshot 
   const [{ contenido }] = await sql`SELECT contenido FROM tb_publicaciones ORDER BY id_publicacion DESC LIMIT 1`;
   expect(contenido.inicio.principal.banners).toHaveLength(2);
   const current = await draft();
-  const seeded = { ...current, inicio: { ...HOME_CAROUSELS_SEED, equipo: SIN_EQUIPO } };
+  const seeded = { ...current, inicio: { ...HOME_CAROUSELS_SEED, equipo: SIN_EQUIPO, videos: SIN_VIDEOS } };
   const { inicio: _, ...older } = seeded;
   expect(diff(older, seeded).filter(c => c.tipo === 'Portada')).toEqual([]);
 });

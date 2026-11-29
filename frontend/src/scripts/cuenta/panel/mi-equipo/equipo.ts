@@ -3,7 +3,7 @@ import { vigilarCambios } from "../../../../lib/comun/cambios";
 import { adminApi, type Photo, type TeamMemberBody } from "../../../../lib/data/http/admin-api";
 import { infoPrefecto } from "../../../../lib/mi-equipo/prefecto";
 import { silueta } from "../../../../lib/mi-equipo/silueta";
-import { acciones, avisarVacios, avisoBorrador, busy, DANGER, esc, field, GHOST, guardarYRecargar, HINT, ICON_BUTTON, ICON_DANGER, iconSvg, isPending, LABEL, LARGOS, MAX_MB_FOTO, notify, selectField, state, subirFotos, thumb, upload, value } from "../ui";
+import { acciones, avisarVacios, ayudaEnLinea, avisoBorrador, busy, DANGER, esc, field, GHOST, guardarYRecargar, HINT, ICON_BUTTON, ICON_DANGER, iconSvg, isPending, LABEL, LARGOS, MAX_MB_FOTO, notify, selectField, state, subirFotos, thumb, upload, value } from "../ui";
 
 // `clave` sigue a la persona aunque cambie de lugar en la lista mientras sube su foto.
 interface Persona { clave: string; puesto: Puesto | null; nombre: string; presentacion: string; trayectoria: string[]; foto: Photo | null }
@@ -102,12 +102,13 @@ function tarjeta(p: Persona, i: number) {
 /** Pinta el editor del equipo. */
 export function renderTeam(body: HTMLElement, rerender: () => void) {
   personas ??= desdeBorrador();
+  const limite = `Hasta ${PUESTOS.length} personas: 1 prefecto, ${cuantos("urbanos")} concejales urbanos y ${cuantos("rurales")} rurales.`;
   body.innerHTML = `
     ${avisoBorrador(isPending("Mi equipo", "Equipo"))}
     <form id="equipo-form" novalidate>
       <ol class="m-0 grid list-none grid-cols-2 gap-4 p-0 max-laptop:grid-cols-1">${personas.map(tarjeta).join("")}</ol>
       ${personas.length < PUESTOS.length ? `<button type="button" id="persona-agregar" class="${GHOST} mt-4">${iconSvg("plus", 17)} Añadir a alguien</button>` : ""}
-      <p class="${HINT}">Hasta ${PUESTOS.length} personas: 1 prefecto, ${cuantos("urbanos")} concejales urbanos y ${cuantos("rurales")} rurales. Foto opcional: PNG o WebP sin fondo, de la cabeza a la cintura, de 700 × 820 px o más y hasta ${MAX_MB_FOTO} MB.</p>
+      ${ayudaEnLinea(limite, "equipo-ayuda", "Mi equipo", `${limite} Foto opcional: PNG o WebP sin fondo, de la cabeza a la cintura, de 700 × 820 px o más y hasta ${MAX_MB_FOTO} MB.`)}
       ${acciones("/mi-equipo/", "mt-6")}
     </form>`;
   const form = body.querySelector<HTMLFormElement>("#equipo-form")!;

@@ -4,6 +4,8 @@ export const publicPaths = [
   '/acerca-de-nosotros/por-que-quiero-ser-alcalde/', '/acerca-de-nosotros/conoce-mas/', '/mi-equipo/',
   '/ciudadania/obras-en-ejecucion/', '/aviso-legal/', '/politica-de-privacidad/', '/terminos-y-condiciones/',
 ];
+/** Imagen y video que muestran las redes al compartir la página de un video. */
+export interface VistaPreviaVideo { imagen: string; video: string }
 /** Dirección absoluta de una ruta del sitio. */
 export const absoluteUrl = (path: string) => new URL(path, SITE).href;
 /** Descripción en una sola línea y de hasta 200 caracteres. */

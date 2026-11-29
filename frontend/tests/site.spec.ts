@@ -48,6 +48,7 @@ test('los enlaces internos y las imágenes de la portada existen', async ({ page
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.locator('#contacto').scrollIntoViewIfNeeded();
+    await page.locator('img[loading="lazy"]').evaluateAll(images => images.forEach(img => { (img as HTMLImageElement).loading = 'eager'; }));
     await expect.poll(() => page.locator('img').evaluateAll(images => images.filter(img => img.getClientRects().length > 0).every(img => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0))).toBeTruthy();
   }
 });

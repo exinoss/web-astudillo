@@ -1,5 +1,5 @@
 // Lo carga modo-edicion.ts antes de pintar los textos del borrador: `publicado` guarda la portada tal como se publicó.
-import { AVISO_ENLACE_BOTON, AVISO_HORIZONTAL, enlaceBoton, MAX_BANNERS, MAX_FOTOS_EQUIPO, MAX_IMAGENES_PIEZAS, MAX_VIDEOS_PIEZAS, type Carrusel, type Original } from "../../../../backend/src/contracts/inicio";
+import { AVISO_ENLACE_BOTON, AVISO_HORIZONTAL, enlaceBoton, MAX_BANNERS, MAX_FOTOS_EQUIPO, MAX_IMAGENES_PIEZAS, MAX_VIDEOS_PIEZAS, MAX_VIDEOS_PORTADA, type Carrusel, type Original } from "../../../../backend/src/contracts/inicio";
 import { MAX_ENLACE_RED } from "../../../../backend/src/contracts/redes";
 import { LARGOS } from "../../../../backend/src/contracts/limites";
 import { MAX_MB_FOTO } from "../../../../backend/src/contracts/media";
@@ -8,14 +8,16 @@ import { medidasArchivo } from "../../lib/comun/foto-local";
 import { imageView, medidasFoto, uploadedSrcset, uploadedUrl, type ImageView } from "../../lib/comun/fotos";
 import { esc } from "../../lib/comun/html";
 import { iconSvg } from "../../lib/comun/iconos";
-import { campoEnlace, campoFormato, campoPortada, comprobarEnlace } from "../../lib/cuenta/panel/campos-video";
+import { campoEnlace, campoFormato, campoPortada, comprobarEnlace, portadaAutomatica, portadaDelVideo, subirVideoMp4 } from "../../lib/cuenta/panel/campos-video";
+import { activarAyudas } from "../../lib/cuenta/panel/ayuda";
 import { piezaVideo } from "../../lib/inicio/pieza-video";
+import { tiraVideosPortada } from "../../lib/inicio/videos-portada";
 import { AVISO_GUARDANDO, bloquearMientras, vigilarCambios } from "../../lib/comun/cambios";
 import { desmarcarAlEscribir, marcarVacios } from "../../lib/comun/campos";
-import { BOLA, DANGER, enlazarLista, field, FILA_BOTONES, GHOST, HINT, ICON_BUTTON, INTERRUPTOR, LABEL, moveButtons, PISTA, PRINCIPAL, thumb, upload } from "../../lib/cuenta/panel/campos";
+import { BOLA, DANGER, enlazarLista, field, FILA_BOTONES, GHOST, HINT, ICON_BUTTON, INTERRUPTOR, LABEL, moveButtons, PISTA, PRINCIPAL, TEXTO_ETIQUETA, thumb, tituloConAyuda, upload } from "../../lib/cuenta/panel/campos";
 import { opcionesDePagina } from "../../lib/cuenta/panel/paginas";
 import { atributosBoton, RETRATO } from "../../lib/inicio/segunda-diapositiva";
-import { adminApi, type Draft, type DraftHomeCarousels, type DraftHomeImage, type DraftHomeVideo, type HomeImageBody } from "../../lib/data/http/admin-api";
+import { adminApi, type Draft, type DraftHomeCarousels, type DraftHomeImage, type DraftHomeVideo, type HomeImageBody, type HomeVideoBody } from "../../lib/data/http/admin-api";
 
 type Principal = DraftHomeCarousels["principal"];
 type Piezas = DraftHomeCarousels["piezas"];
@@ -32,7 +34,7 @@ interface Opciones {
 const LIMITE = `Máximo ${MAX_MB_FOTO} MB.`;
 // Mismas clases que index.astro: una pieza subida no se ve más grande que su archivo.
 const TOPE = ["m-auto", "max-h-[calc(var(--ancho-foto)/var(--proporcion))]", "max-w-(--ancho-foto)"];
-const NOMBRES: Record<Carrusel, string> = { principal: "Carrusel principal", piezas: "Carrusel de piezas", equipo: "Carrusel del equipo" };
+const NOMBRES: Record<Carrusel, string> = { principal: "Carrusel principal", piezas: "Carrusel de piezas", equipo: "Carrusel del equipo", videos: "Videos de la portada" };
 
 const hero = document.querySelector<HTMLElement>('[data-carrusel-editable="principal"]')!;
 const perfil = document.querySelector<HTMLElement>('[data-carrusel-editable="piezas"]')!;
@@ -46,6 +48,12 @@ const plantillaEquipo = equipo.querySelector<HTMLTemplateElement>("template[data
 const controlesEquipo = equipo.querySelector<HTMLElement>("[data-controles]")!;
 // Las fotos publicadas se apartan sin copiarlas: así conservan el visor que ya tienen montado.
 const fotosPublicadas = [...equipo.querySelectorAll<HTMLElement>("[data-diapositiva]")];
+const seccionVideos = document.querySelector<HTMLElement>('[data-carrusel-editable="videos"]')!;
+const tiraVideos = seccionVideos.querySelector<HTMLElement>("[data-videos-portada]")!;
+const publicadoVideos = { html: tiraVideos.innerHTML, oculta: seccionVideos.hidden };
+const sinVideos = document.createElement("p");
+sinVideos.className = "m-0 flex min-h-[180px] items-center justify-center rounded-card border-2 border-dashed border-neutral bg-primary-soft px-5 py-6 text-center text-[0.9rem] text-primary";
+sinVideos.innerHTML = "<span><strong>Videos de la portada</strong> · Aún no tiene videos y no se muestra en el sitio.</span>";
 const sinFotos = document.createElement("div");
 sinFotos.className = "flex min-h-[180px] flex-col items-center justify-center gap-3 border-y-2 border-dashed border-neutral bg-primary-soft px-5 py-6 text-center";
 sinFotos.innerHTML = `<p class="m-0 text-[0.9rem] text-primary"><strong>Carrusel del equipo</strong> · Aún no tiene imágenes y no se muestra en el sitio.</p>`;
@@ -117,16 +125,17 @@ const destinoBoton = (enlace: string, externo: boolean) => `
       <span data-lado="externo" aria-hidden="true" class="${externo ? "font-bold" : "text-muted"}">Enlace externo</span>
     </button>
     <div data-panel="pagina" ${externo ? "hidden" : ""}>
-      <label for="boton-pagina" class="${LABEL}">Página</label>
-      <select id="boton-pagina" class="campo">${opcionesDePagina(sitio, externo ? null : enlace || null)}</select>
-      <p class="${HINT}">Con «Sin enlace», el botón se ve apagado. Su texto se cambia en la diapositiva.</p>
+      ${tituloConAyuda(`<label for="boton-pagina" class="${TEXTO_ETIQUETA}">Página</label>`, "boton-pagina-ayuda", "Página", "Con «Sin enlace», el botón se ve apagado. Su texto se cambia en la diapositiva.")}
+      <select id="boton-pagina" class="campo" aria-describedby="boton-pagina-ayuda">${opcionesDePagina(sitio, externo ? null : enlace || null)}</select>
     </div>
     <div data-panel="externo" ${externo ? "" : "hidden"}>${field({ id: "boton-url", label: "Enlace", value: externo ? enlace : "", max: MAX_ENLACE_RED,
-      hint: "De Facebook, TikTok, Instagram o YouTube, por ejemplo https://www.facebook.com/watch/?v=… Su texto se cambia en la diapositiva." })}</div>
+      ayuda: "De Facebook, TikTok, Instagram o YouTube, por ejemplo https://www.facebook.com/watch/?v=… Su texto se cambia en la diapositiva." })}</div>
   </div>`;
 
 /** Portada de un video del borrador: la suya o la imagen de la campaña en su formato. */
 const portadaVideo = (v: DraftHomeVideo): ImageView => (v.portada ? imageView(v.portada) : portadas[v.vertical ? "vertical" : "horizontal"]);
+/** Video del borrador como lo recibe la API. */
+const cuerpoVideo = (v: DraftHomeVideo): HomeVideoBody => ({ titulo: v.titulo, enlace: v.enlace, vertical: v.vertical, idPortada: v.portada?.idMedio ?? null });
 /** Cuántos videos hay entre las piezas. */
 const cuantosVideos = (p: Piezas) => p.piezas.filter((x) => "video" in x).length;
 
@@ -138,9 +147,10 @@ const camposPieza = (x: Piezas["piezas"][number], i: number) => ("video" in x
         ${campoPortada(i, x.video.portada, false)}`
   : field({ id: `pieza-alt-${i}`, label: "Descripción de la imagen", value: x.alt, max: LARGOS.descripcionFoto, required: true }));
 
-/** Contenido del editor del carrusel de piezas: imágenes y videos en el orden en que se muestran. */
-const htmlPiezas = (p: Piezas) => `
-  <p class="${HINT} mt-0 mb-3">Hasta ${MAX_IMAGENES_PIEZAS} imágenes y ${MAX_VIDEOS_PIEZAS} videos · imágenes de 1080 × 1350 px · ${LIMITE}</p>
+/** Contenido del editor del carrusel de piezas (imágenes y videos) o, con `soloVideos`, de la sección de videos, en el orden en que se muestran. */
+const htmlPiezas = (p: Piezas, soloVideos = false) => `
+  <p class="${HINT} mt-0 mb-3">${soloVideos ? `Hasta ${MAX_VIDEOS_PORTADA} videos.` : `Hasta ${MAX_IMAGENES_PIEZAS} imágenes y ${MAX_VIDEOS_PIEZAS} videos · imágenes de 1080 × 1350 px · ${LIMITE}`}</p>
+  ${soloVideos && !p.piezas.length ? '<p class="m-0 text-[0.9rem]">Aún no hay videos.</p>' : ""}
   <ol class="m-0 flex list-none flex-col gap-3 p-0">${p.piezas.map((x, i) => {
     const nombre = `${"video" in x ? "Video" : "Imagen"} ${i + 1}`;
     return `
@@ -149,15 +159,15 @@ const htmlPiezas = (p: Piezas) => `
       <div class="flex min-w-0 flex-1 flex-col ${"video" in x ? "gap-3" : "gap-2"}">
         <div class="flex items-center justify-between gap-2">
           <strong class="text-[0.85rem]">${nombre}</strong>
-          <span class="flex">${moveButtons("pieza", i, p.piezas.length, nombre.toLowerCase(), 1)}</span>
+          <span class="flex">${moveButtons("pieza", i, p.piezas.length, nombre.toLowerCase(), soloVideos ? 0 : 1)}</span>
         </div>
         ${camposPieza(x, i)}
       </div>
     </li>`;
   }).join("")}</ol>
   <div class="mt-3 flex flex-wrap gap-3">
-    ${p.piezas.length - cuantosVideos(p) < MAX_IMAGENES_PIEZAS ? upload("piezas-nuevas", "Añadir imágenes", true) : ""}
-    ${cuantosVideos(p) < MAX_VIDEOS_PIEZAS ? `<button type="button" data-anadir-video class="${GHOST}">${iconSvg("plus", 17)} Añadir video</button>` : ""}
+    ${!soloVideos && p.piezas.length - cuantosVideos(p) < MAX_IMAGENES_PIEZAS ? upload("piezas-nuevas", "Añadir imágenes", true) : ""}
+    ${cuantosVideos(p) < (soloVideos ? MAX_VIDEOS_PORTADA : MAX_VIDEOS_PIEZAS) ? `<button type="button" data-anadir-video class="${GHOST}">${iconSvg("plus", 17)} Añadir video</button>` : ""}
   </div>
   <p class="${HINT}">Se muestran en este orden.</p>`;
 
@@ -176,6 +186,8 @@ const htmlEquipo = (e: Equipo) => `
       </div>
     </li>`).join("")}</ol>
   ${e.fotos.length < MAX_FOTOS_EQUIPO ? `<div class="mt-3">${upload("equipo-nuevas", "Añadir imágenes", true)}</div>` : ""}`;
+
+activarAyudas(document);
 
 const dialogo = document.createElement("dialog");
 dialogo.className = "fixed inset-0 m-0 size-auto max-h-none max-w-none items-center justify-center bg-velo p-4 backdrop:bg-transparent open:flex max-tablet:items-end max-tablet:p-0";
@@ -207,7 +219,7 @@ function capturar() {
     t.banners.forEach((b, i) => { b.alt = valor(`banner-alt-${i}`, b.alt); });
     t.retrato.alt = valor("retrato-alt", t.retrato.alt);
     t.enlace = valor(abierto.externo ? "boton-url" : "boton-pagina", t.enlace);
-  } else if (abierto.cual === "piezas") (abierto.trabajo as Piezas).piezas.forEach((x, i) => {
+  } else if (abierto.cual === "piezas" || abierto.cual === "videos") (abierto.trabajo as Piezas).piezas.forEach((x, i) => {
     if (!("video" in x)) { x.alt = valor(`pieza-alt-${i}`, x.alt); return; }
     x.video.titulo = valor(`video-titulo-${i}`, x.video.titulo);
     x.video.enlace = valor(`video-enlace-${i}`, x.video.enlace);
@@ -238,37 +250,47 @@ function avisoEnlace(a: NonNullable<typeof abierto>) {
   return enlaceBoton(enlace) === null ? AVISO_ENLACE_BOTON : null;
 }
 
-/** Una por una; se detiene en la primera que no se puede subir. Ninguna se muestra antes de que el backend la procese. */
-async function subirAlEditor(archivos: File[], horizontales = false) {
-  const subidas: Awaited<ReturnType<typeof adminApi.upload>>[] = [];
+/** Ejecuta una subida con «Guardar» y los campos de archivo bloqueados y el loader; avisa si falla. */
+async function conSubida(accion: () => Promise<void>) {
   // Con el bloqueo de `bloquearMientras`, escribir durante la subida no reactiva «Guardar» (`vigilarCambios` lo respeta).
   const empezo = await bloquearMientras(guardar, async () => {
     subiendo = true;
-    abierto?.cuerpo.querySelectorAll<HTMLInputElement>("input[type=file]").forEach((x) => { x.disabled = true; });
+    const campos = abierto?.cuerpo.querySelectorAll<HTMLInputElement>("input[type=file]") ?? [];
+    campos.forEach((x) => { x.disabled = true; });
     const terminarCarga = mostrarCarga(ventana, "Subiendo…");
     try {
-      for (const [i, archivo] of archivos.entries()) {
-        opciones.avisar(archivos.length > 1 ? `Subiendo imagen ${i + 1} de ${archivos.length}…` : "Subiendo imagen…");
-        const medidas = horizontales ? await medidasArchivo(archivo) : null;
-        if (medidas && medidas.ancho <= medidas.alto) throw new Error(AVISO_HORIZONTAL);
-        subidas.push(await adminApi.upload(archivo));
-      }
+      await accion();
     } catch (error) {
-      opciones.avisar(error instanceof Error ? error.message : "No se pudo subir la imagen.", true);
+      opciones.avisar(error instanceof Error ? error.message : "No se pudo subir el archivo.", true);
     } finally {
       subiendo = false;
+      campos.forEach((x) => { x.disabled = false; });
       terminarCarga();
     }
   });
   if (!empezo) opciones.avisar(AVISO_GUARDANDO, true);
+}
+
+/** Una por una; se detiene en la primera que no se puede subir. Ninguna se muestra antes de que el backend la procese. */
+async function subirAlEditor(archivos: File[], horizontales = false) {
+  const subidas: Awaited<ReturnType<typeof adminApi.upload>>[] = [];
+  await conSubida(async () => {
+    for (const [i, archivo] of archivos.entries()) {
+      opciones.avisar(archivos.length > 1 ? `Subiendo imagen ${i + 1} de ${archivos.length}…` : "Subiendo imagen…");
+      const medidas = horizontales ? await medidasArchivo(archivo) : null;
+      if (medidas && medidas.ancho <= medidas.alto) throw new Error(AVISO_HORIZONTAL);
+      subidas.push(await adminApi.upload(archivo));
+    }
+  });
   return subidas;
 }
 
 /** Vuelve a dibujar el editor abierto y enlaza sus botones. */
 function pintar() {
   const a = abierto!;
-  const lista: unknown[] = a.cual === "principal" ? (a.trabajo as Principal).banners : a.cual === "piezas" ? (a.trabajo as Piezas).piezas : (a.trabajo as Equipo).fotos;
-  a.cuerpo.innerHTML = a.cual === "principal" ? htmlPrincipal(a.trabajo as Principal) : a.cual === "piezas" ? htmlPiezas(a.trabajo as Piezas) : htmlEquipo(a.trabajo as Equipo);
+  const conPiezas = a.cual === "piezas" || a.cual === "videos";
+  const lista: unknown[] = a.cual === "principal" ? (a.trabajo as Principal).banners : conPiezas ? (a.trabajo as Piezas).piezas : (a.trabajo as Equipo).fotos;
+  a.cuerpo.innerHTML = a.cual === "principal" ? htmlPrincipal(a.trabajo as Principal) : conPiezas ? htmlPiezas(a.trabajo as Piezas, a.cual === "videos") : htmlEquipo(a.trabajo as Equipo);
   enlazarLista(a.cuerpo, () => lista, (mutar, movido) => {
     capturar();
     mutar();
@@ -302,7 +324,7 @@ function pintar() {
     alElegir("retrato-nuevo", 1, ([foto]) => { t.retrato = { imagen: { foto }, alt: t.retrato.alt === altPintado ? "" : t.retrato.alt }; });
     t.banners.forEach((_, i) => alElegir(`banner-celular-${i}`, 1, ([foto]) => { t.banners[i].celular = foto; }));
     a.cuerpo.querySelector<HTMLButtonElement>("[data-destino]")!.addEventListener("click", (e) => cambiarDestino(a, e.currentTarget as HTMLButtonElement));
-  } else if (a.cual === "piezas") {
+  } else if (conPiezas) {
     const t = a.trabajo as Piezas;
     alElegir("piezas-nuevas", MAX_IMAGENES_PIEZAS - (t.piezas.length - cuantosVideos(t)), (fotos) => t.piezas.push(...fotos.map((foto) => ({ imagen: { foto }, alt: "" }))));
     a.cuerpo.querySelector("[data-anadir-video]")?.addEventListener("click", () => {
@@ -336,13 +358,13 @@ function enlazarVideo(a: NonNullable<typeof abierto>, video: DraftHomeVideo, i: 
   /** Pide a la plataforma la imagen del video y la pone de portada. */
   const traerPortada = (boton: HTMLButtonElement | null) => {
     const source = comprobarEnlace(a.cuerpo, i, false);
-    if (!source || source.provider === "mp4") return;
+    if (!source || !portadaAutomatica(source)) return;
     capturar();
     const enlace = video.enlace;
     /** Trae la imagen y la usa si el enlace sigue siendo el mismo. */
     const pedir = async () => {
       try {
-        const foto = await adminApi.videoCover(enlace);
+        const foto = await portadaDelVideo(enlace);
         // Si mientras tanto cambió el enlace o se cerró el editor, esta imagen ya no corresponde.
         if (abierto !== a || video.enlace !== enlace) return;
         video.portada = foto;
@@ -367,6 +389,11 @@ function enlazarVideo(a: NonNullable<typeof abierto>, video: DraftHomeVideo, i: 
     if (habia) repintar();
   });
   auto.addEventListener("click", () => traerPortada(auto));
+  subirVideoMp4(a.cuerpo, i, (_campo, accion) => conSubida(async () => {
+    opciones.avisar("Subiendo el video…");
+    await accion();
+    opciones.avisar("Video subido. Completa los datos y guarda el borrador.");
+  }));
   a.cuerpo.querySelector(`[data-video-cover-remove="${i}"]`)?.addEventListener("click", () => {
     capturar();
     video.portada = null;
@@ -376,7 +403,8 @@ function enlazarVideo(a: NonNullable<typeof abierto>, video: DraftHomeVideo, i: 
 
 /** Abre el editor de un carrusel con una copia de su borrador. */
 function abrir(cual: Carrusel, origen: HTMLElement) {
-  const trabajo = structuredClone(borrador[cual]);
+  const base = cual === "videos" ? { piezas: borrador.videos.videos.map((video) => ({ video })) } : borrador[cual];
+  const trabajo = structuredClone(base);
   const cuerpo = document.createElement("div");
   cuerpo.className = "overflow-y-auto overscroll-contain px-6 py-5 max-tablet:px-4";
   dialogo.querySelector("[data-cuerpo]")!.replaceWith(cuerpo);
@@ -384,7 +412,7 @@ function abrir(cual: Carrusel, origen: HTMLElement) {
   desmarcarAlEscribir(cuerpo);
   const { enlace } = borrador.principal;
   abierto = { cual, trabajo, origen, cuerpo, comprobar: () => {}, externo: !!enlace && !enlace.startsWith("/") };
-  abierto.comprobar = vigilarCambios(cuerpo, guardar, borrador[cual], () => { capturar(); return trabajo; });
+  abierto.comprobar = vigilarCambios(cuerpo, guardar, base, () => { capturar(); return trabajo; });
   dialogo.querySelector("#carrusel-titulo")!.innerHTML = `${iconSvg("image", 20)} ${NOMBRES[cual]}`;
   pintar();
   dialogo.showModal();
@@ -411,7 +439,7 @@ guardar.addEventListener("click", () => void bloquearMientras(guardar, async () 
   const a = abierto!;
   marcarVacios(a.cuerpo);
   if (a.cuerpo.querySelector('[aria-invalid="true"]')) {
-    opciones.avisar(a.cual === "piezas" ? "Revisa los campos marcados antes de guardar." : "Describe cada imagen antes de guardar.", true);
+    opciones.avisar(a.cual === "piezas" || a.cual === "videos" ? "Revisa los campos marcados antes de guardar." : "Describe cada imagen antes de guardar.", true);
     return;
   }
   const aviso = a.cual === "principal" ? avisoEnlace(a) : null;
@@ -431,8 +459,10 @@ guardar.addEventListener("click", () => void bloquearMientras(guardar, async () 
       }, versiones[a.cual] ?? null);
     } else if (a.cual === "piezas") {
       await adminApi.saveHomePieces({ piezas: (a.trabajo as Piezas).piezas.map((x) => ("video" in x
-        ? { video: { titulo: x.video.titulo, enlace: x.video.enlace, vertical: x.video.vertical, idPortada: x.video.portada?.idMedio ?? null } }
+        ? { video: cuerpoVideo(x.video) }
         : { imagen: cuerpoImagen(x.imagen), alt: x.alt })) }, versiones[a.cual] ?? null);
+    } else if (a.cual === "videos") {
+      await adminApi.saveHomeVideos({ videos: (a.trabajo as Piezas).piezas.flatMap((x) => ("video" in x ? [cuerpoVideo(x.video)] : [])) }, versiones[a.cual] ?? null);
     } else {
       await adminApi.saveHomeTeam({ fotos: (a.trabajo as Equipo).fotos.map((x) => ({ idMedio: x.foto.idMedio, alt: x.alt })) }, versiones[a.cual] ?? null);
     }
@@ -441,8 +471,8 @@ guardar.addEventListener("click", () => void bloquearMientras(guardar, async () 
     versiones = draft.versiones.inicio;
   } catch (error) {
     const mensaje = error instanceof Error ? error.message : "No se pudo guardar.";
-    // La API nombra la pieza cuyo video no se puede mostrar («Pieza 2: …»): se marca su enlace.
-    const pieza = Number(mensaje.match(/^Pieza (\d+):/)?.[1] ?? 0);
+    // La API nombra el video que no se puede mostrar («Pieza 2: …» o «Video 2: …»): se marca su enlace.
+    const pieza = Number(mensaje.match(/^(?:Pieza|Video) (\d+):/)?.[1] ?? 0);
     if (pieza) a.cuerpo.querySelector(`#video-enlace-${pieza - 1}`)?.setAttribute("aria-invalid", "true");
     opciones.avisar(mensaje, true);
     return;
@@ -573,10 +603,19 @@ function pintarBorrador() {
   boton.querySelector("span")!.textContent = fotos.length ? "Cambiar imágenes" : "Agregar imágenes";
   boton.setAttribute("aria-label", fotos.length ? "Cambiar las imágenes del carrusel del equipo" : "Agregar imágenes al carrusel del equipo");
   (fotos.length ? equipo : sinFotos).append(boton);
+
+  const { videos } = borrador.videos;
+  tiraVideos.innerHTML = tiraVideosPortada(videos.map((v) => ({ title: v.titulo, url: v.enlace, vertical: v.vertical, cover: portadaVideo(v) })));
+  if (!videos.length) tiraVideos.replaceChildren(sinVideos);
+  seccionVideos.hidden = false;
+  const botonVideos = botones[3];
+  botonVideos.querySelector("span")!.textContent = videos.length ? "Cambiar videos" : "Agregar videos";
+  botonVideos.setAttribute("aria-label", videos.length ? "Cambiar los videos de la portada" : "Agregar videos a la portada");
+  seccionVideos.append(botonVideos);
   document.dispatchEvent(new Event("carruseles:cambiados"));
 }
 
-const botones = (["principal", "piezas", "equipo"] as const).map((cual) => {
+const botones = (["principal", "piezas", "equipo", "videos"] as const).map((cual) => {
   const boton = document.createElement("button");
   boton.type = "button";
   boton.dataset.editarCarrusel = cual;
@@ -617,5 +656,8 @@ export function ocultarCarruseles() {
   sinFotos.remove();
   botones[2].remove();
   seccionEquipo.hidden = !fotosPublicadas.length;
+  tiraVideos.innerHTML = publicadoVideos.html;
+  seccionVideos.hidden = publicadoVideos.oculta;
+  botones[3].remove();
   document.dispatchEvent(new Event("carruseles:cambiados"));
 }

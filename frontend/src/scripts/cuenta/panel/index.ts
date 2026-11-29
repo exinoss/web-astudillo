@@ -5,6 +5,7 @@ import { authRepository } from "../../../lib/data/auth";
 import { ApiError } from "../../../lib/data/http/api-client";
 import { alCambiarAvisos, avisosActuales, type Aviso } from "../../../lib/comun/avisos";
 import { iconSvg } from "../../../lib/comun/iconos";
+import { activarAyudas } from "../../../lib/cuenta/panel/ayuda";
 import { renderBiography } from "./biografia";
 import { abrirVideo, renderAboutCarlos } from "./acerca-de-carlos";
 import { renderMyTeam } from "./mi-equipo";
@@ -17,6 +18,8 @@ import { renderTexts } from "./textos";
 import { can, cargar, recargarBorrador, state } from "./ui";
 import { renderUsers } from "./usuarios";
 import { nombreRol } from "../../../../../backend/src/contracts/roles";
+
+activarAyudas(document);
 
 const TABS: Record<string, { title: string; render: (section: HTMLElement) => unknown }> = {
   propuestas: { title: "Propuestas", render: renderProposals },

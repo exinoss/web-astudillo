@@ -6,13 +6,15 @@ import type { ContentRepository } from './content-repository';
 import { citizenIcons, proposalIcons, proposalModels, proposalSites } from '../comun/presentacion';
 import { type ApiAboutCarlosPage, toAboutCarlosPage } from './acerca-de-carlos';
 import { parrafos } from '../comun/html';
-import type { BiographyMilestone, AboutCarlosPage, AboutCarlosSlug, HomeCarousels, HomeImage, MyTeam, Proposal, UploadedPicture, WorkProgress } from './types';
+import type { BiographyMilestone, AboutCarlosPage, AboutCarlosSlug, HomeCarousels, HomeImage, HomeVideo, MyTeam, Proposal, UploadedPicture, WorkProgress } from './types';
 
 type ApiHomeImage = { original: Original } | { foto: UploadedPicture };
+type ApiHomeVideo = { titulo: string; enlace: string; vertical: boolean; portada: UploadedPicture | null };
 interface ApiHomeCarousels {
   principal: { banners: { imagen: ApiHomeImage; celular: UploadedPicture | null; alt: string }[]; retrato: { imagen: ApiHomeImage; alt: string }; enlace?: string };
-  piezas: { piezas: ({ imagen: ApiHomeImage; alt: string } | { video: { titulo: string; enlace: string; vertical: boolean; portada: UploadedPicture | null } })[] };
+  piezas: { piezas: ({ imagen: ApiHomeImage; alt: string } | { video: ApiHomeVideo })[] };
   equipo?: { fotos: { foto: UploadedPicture; alt: string }[] };
+  videos?: { videos: ApiHomeVideo[] };
 }
 
 export interface Snapshot {
@@ -34,6 +36,8 @@ export interface Snapshot {
 
 /** Imagen de la portada que entrega la API, en la forma que usa el sitio. */
 const homeImage = (image: ApiHomeImage): HomeImage => ('foto' in image ? { photo: image.foto } : { original: image.original });
+/** Video de la portada con los nombres del sitio. */
+const homeVideo = (v: ApiHomeVideo): HomeVideo => ({ title: v.titulo, url: v.enlace, vertical: v.vertical, cover: v.portada });
 
 export abstract class SnapshotRepository implements ContentRepository {
   protected abstract load(): Promise<Snapshot>;
@@ -87,15 +91,14 @@ export abstract class SnapshotRepository implements ContentRepository {
     };
   }
   async getHomeCarousels(): Promise<HomeCarousels> {
-    const { principal, piezas, equipo } = (await this.load()).inicio ?? (initial.inicio as ApiHomeCarousels);
+    const { principal, piezas, equipo, videos } = (await this.load()).inicio ?? (initial.inicio as ApiHomeCarousels);
     return {
       banners: principal.banners.map(b => ({ image: homeImage(b.imagen), mobile: b.celular, alt: b.alt })),
       portrait: { image: homeImage(principal.retrato.imagen), alt: principal.retrato.alt },
       link: principal.enlace ?? initial.inicio.principal.enlace,
-      pieces: piezas.piezas.map(p => ('video' in p
-        ? { video: { title: p.video.titulo, url: p.video.enlace, vertical: p.video.vertical, cover: p.video.portada } }
-        : { image: homeImage(p.imagen), alt: p.alt })),
+      pieces: piezas.piezas.map(p => ('video' in p ? { video: homeVideo(p.video) } : { image: homeImage(p.imagen), alt: p.alt })),
       team: (equipo?.fotos ?? []).map(f => ({ image: f.foto, alt: f.alt })),
+      videos: (videos?.videos ?? []).map(homeVideo),
     };
   }
 }
