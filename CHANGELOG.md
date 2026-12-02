@@ -6,6 +6,12 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
+### Added
+
+- Tras las elecciones, `lanuevahistoria.tech` muestra una página de agradecimiento a San Lorenzo, con el mensaje de Carlos y sus redes. Cualquier enlace del sitio anterior lleva a esta página.
+
 ## [1.6.0] - 2026-11-28
 
 ### Added
@@ -271,7 +277,8 @@ Primera versión numerada: recoge todo lo hecho desde el inicio del proyecto.
 - Las respuestas simuladas de alertas, sugerencias y chat.
 - Dependencia `daisyui`: no se usaba ninguna de sus clases ni su mecanismo de temas; sus tokens de color pasaron a `@theme`.
 
-[Unreleased]: https://github.com/exinoss/web-astudillo/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/exinoss/web-astudillo/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/exinoss/web-astudillo/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/exinoss/web-astudillo/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/exinoss/web-astudillo/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/exinoss/web-astudillo/compare/v1.4.1...v1.4.2

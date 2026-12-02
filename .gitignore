@@ -9,6 +9,10 @@ frontend/playwright-report/
 frontend/.env
 frontend/.env.*.local
 
+# Página de agradecimiento (Cloudflare Pages)
+agradecimiento/dist/
+agradecimiento/.astro/
+
 # Backend (Bun + Elysia)
 backend/dist/
 backend/.env
