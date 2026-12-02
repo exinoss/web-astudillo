@@ -1,0 +1,92 @@
+---
+import { getImage, Image } from "astro:assets";
+import Icon from "../../../frontend/src/components/comun/Icon.astro";
+import logo from "../../../frontend/src/assets/logo-psc-lista-6.png";
+import retrato from "../../../frontend/src/assets/candidato-portada-recorte.png";
+import imagenRedes from "../../../frontend/src/assets/imagen-redes.jpg";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/dm-sans/400.css";
+import "@fontsource/dm-sans/700.css";
+import "../../../frontend/src/styles/global.css";
+
+const titulo = "¡Gracias, San Lorenzo! · Carlos Astudillo";
+const descripcion = "Gracias por elegir construir una nueva historia. Ahora nos toca cumplir cada propuesta.";
+const url = Astro.site!.href;
+const compartir = new URL((await getImage({ src: imagenRedes, width: 1200, format: "jpg" })).src, url).href;
+const redes = [
+  { red: "facebook", nombre: "Facebook", url: "https://www.facebook.com/carlosastudillo7", fondo: "bg-facebook" },
+  { red: "instagram", nombre: "Instagram", url: "https://www.instagram.com/carlosastudillo.cra/", fondo: "bg-instagram" },
+  { red: "tiktok", nombre: "TikTok", url: "https://www.tiktok.com/@carlos_astudillo_oficial", fondo: "bg-tiktok" },
+  { red: "whatsapp", nombre: "WhatsApp", url: "https://wa.me/593986652165", fondo: "bg-whatsapp" },
+];
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={url} />
+    <meta name="theme-color" content="#063176" />
+    <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_EC" />
+    <meta property="og:site_name" content="Carlos Astudillo · San Lorenzo" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={compartir} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="flex min-h-dvh flex-col bg-primary">
+    <header class="site-container flex items-center justify-center gap-[13px] pt-6 max-tablet:pt-5">
+      <Image class="h-[58px] w-16 object-contain max-tablet:h-12 max-tablet:w-[52px]" src={logo} alt="" width={68} height={58} densities={[1, 2, 3]} fit="contain" />
+      <span class="font-display text-[1.4rem] leading-[0.95] font-semibold tracking-[0.02em] text-white max-tablet:text-[1.1rem]">
+        CARLOS <strong class="block text-[1.72rem] font-bold max-tablet:text-[1.35rem]">ASTUDILLO</strong>
+      </span>
+    </header>
+    <main class="site-container grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,420px)] items-end gap-12 pt-10 max-laptop:grid-cols-[minmax(0,1fr)_minmax(0,340px)] max-laptop:gap-8 max-tablet:grid-cols-1 max-tablet:gap-6 max-tablet:pt-6">
+      <div class="self-center pb-14 max-tablet:pb-0 max-tablet:text-center">
+        <p class="eyebrow m-0 text-accent max-tablet:justify-center"><span class="short-line bg-accent"></span> SAN LORENZO DECIDIÓ</p>
+        <h1 class="mt-4 mb-6 text-white max-tablet:mb-4">¡Gracias, <span class="text-accent">San Lorenzo!</span></h1>
+        <p class="lead m-0 font-medium text-white">Gracias por creer y por elegir construir una nueva historia. Este triunfo es de cada familia, de cada barrio y de cada comunidad.</p>
+        <p class="lead mt-4 mb-0 font-medium text-white">Ahora nos toca cumplir: trabajaremos incansablemente para hacer realidad cada propuesta.</p>
+        <p class="mt-6 mb-0 font-display text-[1.5rem] leading-tight font-semibold text-accent">Carlos Astudillo<span class="block font-sans text-[0.9rem] font-normal text-footer-muted">Alcalde electo de San Lorenzo</span></p>
+      </div>
+      <Image
+        class="mx-auto block h-auto w-full max-w-[400px] max-laptop:max-w-[310px] max-tablet:max-w-[240px]"
+        src={retrato}
+        alt="Carlos Astudillo sonriendo, con los brazos cruzados"
+        widths={[240, 310, 400, 480, 624]}
+        sizes="(max-width: 760px) 240px, (max-width: 1100px) 310px, 400px"
+      />
+    </main>
+    <footer class="bg-accent pt-8 pb-6 text-center text-primary">
+      <div class="site-container">
+        <p class="m-0 font-display text-[1.8rem] leading-tight font-semibold max-tablet:text-[1.5rem]">Volveremos pronto. Seguimos construyendo la nueva historia.</p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+          {redes.map((s) => (
+            <a
+              class="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-base-100 p-2 pr-6 text-[1rem] font-bold text-primary [box-shadow:0_6px_0_#06317614] [transition:transform_0.18s] hover:-translate-y-1"
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${s.nombre} de Carlos Astudillo (abre en otra pestaña)`}
+            >
+              <span class:list={["grid size-9 shrink-0 place-items-center rounded-full text-primary-content", s.fondo]}>
+                <Icon name={s.red} size={20} />
+              </span>
+              {s.nombre}
+            </a>
+          ))}
+        </div>
+        <p class="mt-8 mb-0 border-t border-t-primary/20 pt-5 text-[0.75rem] text-primary">© {new Date().getFullYear()} Carlos Astudillo · Lista 6</p>
+      </div>
+    </footer>
+  </body>
+</html>
